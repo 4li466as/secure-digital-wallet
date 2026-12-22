@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Set password · SecureDigitalWallet{% endblock %}
+{% block content %}
+<section class="card auth-card">
+  <h1>Set the vault password</h1>
+  <p class="lede">Create the password for this single-user vault. Only its salted hash is stored.</p>
+  <form action="{{ url_for('setup') }}" method="post" class="stack">
+    <label class="field">
+      New password (at least 8 characters)
+      <input type="password" name="password" minlength="8" autocomplete="new-password" required autofocus>
+    </label>
+    <label class="field">
+      Repeat password
+      <input type="password" name="confirm" minlength="8" autocomplete="new-password" required>
+    </label>
+    <button class="btn primary" type="submit">{{ icon('LockKeyhole') }}Save password</button>
+  </form>
+</section>
+{% endblock %}

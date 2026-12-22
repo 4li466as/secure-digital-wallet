@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}New scan · SecureDigitalWallet{% endblock %}
+{% block content %}
+<div class="page-intro">
+  <h1>Start a scan</h1>
+  <p class="lede">
+    <strong>General Scan</strong> searches all four authorised source categories.
+    <strong>Custom Scan</strong> restricts MPI workers to the sources you select — the scope is
+    validated before any worker starts.
+  </p>
+</div>
+
+<form action="{{ url_for('scan_start') }}" method="post" class="stack" id="scan-form">
+  <section class="card">
+    <h2>{{ icon('ScanLine') }}Scan mode</h2>
+    <div class="radio-row">
+      <label class="radio"><input type="radio" name="mode" value="general" checked>
+        <span><strong>General Scan</strong><em>all four source categories, broad default</em></span></label>
+      <label class="radio"><input type="radio" name="mode" value="custom">
+        <span><strong>Custom Scan</strong><em>only the sources you tick below</em></span></label>
+    </div>
+  </section>
+
+  <section class="card scope-panel" id="scope-panel">
+    <h2>Custom scope</h2>
+    <p class="hint">Selections are validated; ranks receive work only from the chosen scope.</p>
+    <div class="source-list">
+      {% for s in sources %}
+        <label class="source {{ 'disabled' if not s.available }}">
+          <input type="checkbox" name="sources" value="{{ s.key }}" {% if not s.available %}disabled{% endif %}>
+          <span>
+            <strong>{{ s.label }}</strong>
+            <em>{{ s.note }}</em>
+            {% if not s.available %}<span class="pill warn">unavailable in this environment</span>{% endif %}
+          </span>
+        </label>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>{{ icon('Images') }}Images to monitor</h2>
+    {% if images %}
+      <p class="hint">Leave all unticked to scan every registered image.</p>
+      <div class="library compact">
+        {% for img in images %}
+          <label class="tile selectable">
+            <input type="checkbox" name="images" value="{{ img.id }}">
+            <img src="{{ url_for('thumb', image_id=img.id) }}" alt="{{ img.original_name }}">
+            <span class="tiny">{{ img.original_name }}</span>
+          </label>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="empty">Register an image first — <a href="{{ url_for('index') }}">go to the vault</a>.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>{{ icon('SlidersHorizontal') }}Compute &amp; thresholds</h2>
+    <div class="grid two">
+      <div>
+        <label class="field">
+          <span>MPI ranks</span>
+          <select name="ranks">
+            {% for n in [1, 2, 4, 8] %}
+              <option value="{{ n }}" {% if n == 4 %}selected{% endif %}>{{ n }} rank(s)</option>
+            {% endfor %}
+          </select>
+        </label>
+        <p class="hint">
+          {% if mpi %}Runs under <code>{{ mpi }}</code> with MPI_Bcast / Scatterv / Gatherv.
+          {% else %}No MPI runtime found: ranks are executed as simulated processes and labelled
+          as such in the results.{% endif %}
+        </p>
+      </div>
+      <div>
+        <label class="field">
+          <span>Deepfake classification threshold (%)</span>
+          <input type="number" name="deepfake_threshold" value="50" min="0" max="100" step="1">
+        </label>
+        <p class="hint">
+          Similarity threshold is fixed at {{ similarity_threshold }}% (project rule).
+          {% if device.available %}CUDA device {{ device.name }}.{% else %}{{ device.note }}
+          CPU scans assess detected faces with Self-Blended Images when its checkpoint is installed.{% endif %}
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <button class="btn primary large" type="submit">Run scan</button>
+</form>
+{% endblock %}

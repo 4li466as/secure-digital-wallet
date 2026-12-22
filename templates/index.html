@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-intro">
+  <h1>Private image vault <span>with distributed monitoring</span></h1>
+  <p class="lede">
+    Register images, search authorised test sources with MPI, analyse matches and
+    prepare a forensic evidence package for review.
+  </p>
+</section>
+<section aria-label="Vault statistics">
+  <div class="statgrid">
+    <div class="stat">{{ icon('Images') }}<span>{{ counts.images }}</span><label>Registered images</label></div>
+    <div class="stat">{{ icon('ScanLine') }}<span>{{ counts.scans }}</span><label>Scans run</label></div>
+    <div class="stat">{{ icon('CircleCheck') }}<span>{{ counts.matches }}</span><label>Qualifying matches</label></div>
+    <div class="stat">{{ icon('History') }}<span>{{ counts.audit }}</span><label>Audit records</label></div>
+  </div>
+</section>
+
+<div class="grid two">
+  <section class="card">
+    <h2>{{ icon('UploadCloud') }}Register an image</h2>
+    <form action="{{ url_for('upload') }}" method="post" enctype="multipart/form-data" class="stack">
+      <label class="file-drop">
+        <input type="file" name="image" accept="image/jpeg,image/png,image/webp" required>
+        <span>Choose a JPEG, PNG or WebP image (max 16 MB)</span>
+      </label>
+      <p class="hint">
+        The original is encrypted with Fernet and stored in <code>data/vault</code>. Only the
+        hashes and metadata are used for searching.
+      </p>
+      <button class="btn primary" type="submit">{{ icon('LockKeyhole') }}Register to vault</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>{{ icon('Cpu') }}Runtime capability</h2>
+    <dl class="kv">
+      <dt>CUDA device</dt>
+      <dd>
+        {% if device.available %}<span class="pill ok">{{ device.name }}</span>
+        {% else %}<span>{{ device.note }}</span>{% endif %}
+      </dd>
+      <dt>MPI launcher</dt>
+      <dd>
+        {% if mpi %}<span class="pill ok">{{ mpi }}</span>
+        {% else %}<span class="pill warn">none · simulated ranks</span>{% endif %}
+      </dd>
+      <dt>Similarity rule</dt>
+      <dd>≥ {{ 60 }}% pHash similarity or exact SHA-256</dd>
+      <dt>Sources</dt>
+      <dd>
+        {% for s in sources %}
+          <span class="pill {{ 'ok' if s.available else 'muted' }}">{{ s.category }}</span>
+        {% endfor %}
+      </dd>
+    </dl>
+    <p class="hint">
+      Scores are model output in 0–100. They are not a measurement of manipulated pixels and do
+      not prove authenticity.
+    </p>
+  </section>
+</div>
+
+<section class="card">
+  <h2>{{ icon('Images') }}Registered library</h2>
+  {% if images %}
+    <div class="library">
+      {% for img in images %}
+        <article class="tile">
+          <img src="{{ url_for('thumb', image_id=img.id) }}" alt="{{ img.original_name }}">
+          <div class="tile-body">
+            <strong title="{{ img.original_name }}">{{ img.original_name }}</strong>
+            <code class="tiny">SHA {{ img.sha256[:16] }}…</code>
+            <code class="tiny">pHash {{ img.phash }}</code>
+            <span class="tiny muted">{{ (img.size_bytes / 1024) | round(1) }} KB · {{ img.created_at }}</span>
+            <div class="tile-actions">
+              <a class="btn ghost small" href="{{ url_for('image_analysis', image_id=img.id) }}">Analyze</a>
+              <form action="{{ url_for('delete_image', image_id=img.id) }}" method="post"
+                    onsubmit="return confirm('Delete this image and its encrypted copy?');">
+                <button class="btn ghost small" type="submit">Delete</button>
+              </form>
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="empty">No images registered yet. Add one above to generate its SHA-256 and pHash.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>{{ icon('History') }}Recent scans</h2>
+  {% if scans %}
+    <table class="table">
+      <thead>
+        <tr><th>Scan</th><th>Mode</th><th>Sources</th><th>Transport</th><th>Corpus</th>
+            <th>Matches</th><th>Started</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for s in scans %}
+          <tr>
+            <td><code>{{ s.id[:8] }}</code></td>
+            <td>{{ s.mode }}</td>
+            <td class="tiny">{{ s.scope }}</td>
+            <td><span class="pill {{ 'ok' if s.transport == 'mpi-mpi4py' else 'muted' }}">{{ s.transport }}</span></td>
+            <td>{{ s.corpus_size }}</td>
+            <td>{{ s.match_count }}</td>
+            <td class="tiny muted">{{ s.started_at }}</td>
+            <td><a class="btn ghost small" href="{{ url_for('scan_view', scan_id=s.id) }}">Open</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty">No scans yet. Start a <a href="{{ url_for('scan_form') }}">General Scan</a>.</p>
+  {% endif %}
+</section>
+{% endblock %}

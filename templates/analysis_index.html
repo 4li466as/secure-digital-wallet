@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}Image analysis · SecureDigitalWallet{% endblock %}
+{% block content %}
+<div class="page-intro">
+  <div>
+    <h1>Integrated image analysis</h1>
+    <p class="lede">
+      One pipeline over the registered vault: existing SHA-256, pHash and search, then FAISS
+      visual similarity, EXIF forensics, Sherloq-style forensic techniques, InsightFace face
+      regions, Self-Blended Images deepfake classification and CAT-Net manipulation localization.
+    </p>
+  </div>
+  <form action="{{ url_for('analysis_faiss_rebuild') }}" method="post">
+    <button class="btn ghost" type="submit">{{ icon('Zap') }}Rebuild FAISS index</button>
+  </form>
+</div>
+
+<section aria-label="Reverse image search usage">
+  <h2>{{ icon('Search') }}Reverse image search usage</h2>
+  {% include '_reverse_search_usage.html' %}
+</section>
+
+<section class="card">
+  <h2>{{ icon('Cpu') }}Tool status</h2>
+  <table class="table">
+    <thead><tr><th>Component</th><th>Status</th><th>Model / method</th><th>Runs on</th><th>Note</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>FAISS visual similarity</td>
+        <td><span class="pill {{ 'ok' if tools.faiss.available else 'warn' }}">{{ 'available' if tools.faiss.available else 'unavailable' }}</span></td>
+        <td class="tiny">{{ tools.faiss.model }}</td>
+        <td class="tiny">{{ tools.faiss.device }}</td>
+        <td class="tiny muted">
+          index: {{ tools.faiss.index.indexed }} image(s)
+          {% if tools.faiss.index.corrupted %}· corrupted: {{ tools.faiss.index.reason }}{% endif %}
+          {% if tools.faiss.reason %}· {{ tools.faiss.reason }}{% endif %}
+        </td>
+      </tr>
+      <tr>
+        <td>Sherloq-style forensics</td>
+        <td><span class="pill {{ 'ok' if tools.sherloq.available else 'warn' }}">{{ 'available' if tools.sherloq.available else 'unavailable' }}</span></td>
+        <td class="tiny">{{ tools.sherloq.model }}</td>
+        <td class="tiny">cpu</td>
+        <td class="tiny muted">{{ tools.sherloq.reason or 'ELA, noise residual, JPEG tables and ghost scan' }}</td>
+      </tr>
+      <tr>
+        <td>InsightFace face detection (optional)</td>
+        <td><span class="pill {{ 'ok' if tools.insightface.available else 'warn' }}">{{ 'available' if tools.insightface.available else 'unavailable' }}</span></td>
+        <td class="tiny">{{ tools.insightface.model }}</td>
+        <td class="tiny">{{ tools.insightface.device }}</td>
+        <td class="tiny muted">{{ tools.insightface.reason or 'bounding boxes only, no identity recognition' }}</td>
+      </tr>
+      <tr>
+        <td>Self-Blended Images deepfake classifier</td>
+        <td><span class="pill {{ 'ok' if tools.self_blended.available else 'warn' }}">{{ 'available' if tools.self_blended.available else 'unavailable' }}</span></td>
+        <td class="tiny">{{ tools.self_blended.model }}</td>
+        <td class="tiny">{{ tools.self_blended.device or '—' }}</td>
+        <td class="tiny muted">{{ tools.self_blended.reason or 'real pretrained checkpoint loaded' }}</td>
+      </tr>
+      <tr>
+        <td>Image provenance (C2PA / Content Credentials)</td>
+        <td><span class="pill {{ 'ok' if tools.provenance.available else 'warn' }}">{{ 'available' if tools.provenance.available else 'unavailable' }}</span></td>
+        <td class="tiny">{{ tools.provenance.model }}</td>
+        <td class="tiny">{{ tools.provenance.device }}</td>
+        <td class="tiny muted">{{ tools.provenance.reason or 'C2PA manifest, metadata, AI indicators; SynthID unavailable' }}</td>
+      </tr>
+      <tr>
+        <td>Google reverse image search (Web Detection)</td>
+        <td><span class="pill {{ 'ok' if tools.reverse_image_search.available else 'warn' }}">{{ 'available' if tools.reverse_image_search.available else 'unavailable' }}</span></td>
+        <td class="tiny">{{ tools.reverse_image_search.model }}</td>
+        <td class="tiny">{{ tools.reverse_image_search.device }}</td>
+        <td class="tiny muted">{{ tools.reverse_image_search.reason or 'full, partial, similar matches and pages with matching images' }}</td>
+      </tr>
+      <tr>
+        <td>SearchApi</td>
+        <td><span class="pill muted">on demand</span></td>
+        <td class="tiny">Public image URL</td>
+        <td class="tiny">cloud</td>
+        <td class="tiny muted">Open an image, enter a public image URL and confirm sharing with SearchApi.</td>
+      </tr>
+      <tr>
+        <td>Google Lens</td>
+        <td><span class="pill muted">manual</span></td>
+        <td class="tiny">External link</td>
+        <td class="tiny">browser</td>
+        <td class="tiny muted">Select the file yourself in the new tab. No API key needed.</td>
+      </tr>
+      {% for detector in (tools.ai_generated_detection, tools.community_ai_detection, tools.detectra_ai_detection, tools.openfake_ai_detection) %}
+      <tr>
+        <td>AI-generated image detection</td>
+        <td><span class="pill {{ 'ok' if detector.available else 'warn' }}">{{ 'available' if detector.available else 'unavailable' }}</span></td>
+        <td class="tiny">{{ detector.model }}</td>
+        <td class="tiny">{{ detector.device }}</td>
+        <td class="tiny muted">{{ detector.reason }}</td>
+      </tr>
+      {% endfor %}
+      <tr>
+        <td>CAT-Net manipulation localization</td>
+        <td><span class="pill {{ 'ok' if tools.catnet.available else 'warn' }}">{{ 'available' if tools.catnet.available else 'unavailable' }}</span></td>
+        <td class="tiny">{{ tools.catnet.model }}</td>
+        <td class="tiny">{{ tools.catnet.device }}</td>
+        <td class="tiny muted">{{ tools.catnet.reason or 'real pretrained checkpoint loaded' }}</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="hint">
+    Model outputs and forensic indicators are clues for a human analyst, not verified evidence.
+    The existing MPI search and CUDA detection code is reused unchanged.
+  </p>
+</section>
+
+<section class="card">
+  <h2>{{ icon('Images') }}Registered images</h2>
+  {% if images %}
+    <table class="table">
+      <thead><tr><th>Image</th><th>Hashes</th><th>Last integrated analysis</th><th></th></tr></thead>
+      <tbody>
+        {% for img in images %}
+          <tr>
+            <td>
+              <img class="mini" src="{{ url_for('thumb', image_id=img.id) }}" alt="{{ img.original_name }}">
+              <span class="tiny block">{{ img.original_name }}</span>
+            </td>
+            <td class="tiny">
+              <code class="block">SHA {{ img.sha256[:16] }}…</code>
+              <code class="block">pHash {{ img.phash }}</code>
+            </td>
+            <td class="tiny muted">
+              {% if results.get(img.id) %}
+                {{ results[img.id].status }} · {{ results[img.id].created_at }}
+              {% else %}
+                not analysed yet
+              {% endif %}
+            </td>
+            <td>
+              <form action="{{ url_for('analysis_run', image_id=img.id) }}" method="post">
+                <input type="hidden" name="enable_faiss" value="on">
+                <input type="hidden" name="enable_forensics" value="on">
+                <input type="hidden" name="enable_face" value="on">
+                <input type="hidden" name="enable_deepfake" value="on">
+                <input type="hidden" name="enable_localization" value="on">
+                <button class="btn primary small" type="submit">Run analysis</button>
+              </form>
+              <a class="btn ghost small" href="{{ url_for('image_analysis', image_id=img.id) }}">Open</a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty">No images registered yet. Register an image on the <a href="{{ url_for('index') }}">Vault</a> page first.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,7 @@
+# Run the local vault and simulated scans without external services or model weights.
+Flask>=3.0
+numpy>=1.26
+Pillow>=10.0
+cryptography>=42.0
+requests>=2.31
+waitress>=3.0.2

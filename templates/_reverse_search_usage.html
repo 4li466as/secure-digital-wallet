@@ -1,0 +1,22 @@
+<div class="grid two">
+  {% for account in usage_cards %}
+    <section class="card quota-card" aria-label="{{ account.name }} monthly usage">
+      <h3>{{ account.name }}</h3>
+      <p>
+        <strong>{{ account.used }}{% if account.limit is not none %} / {{ account.limit }}{% endif %}</strong>
+        requests used this month
+      </p>
+      {% if account.percentage is not none %}
+        <progress aria-label="{{ account.name }} monthly requests used"
+                  value="{{ [account.used, account.limit]|min }}" max="{{ account.limit }}"></progress>
+        <p class="hint">{{ account.remaining }} remaining · {{ account.percentage }}% used</p>
+      {% endif %}
+      <p class="hint">Resets <time datetime="{{ account.reset }}">{{ account.reset }}</time> at 00:00 UTC</p>
+      {% if account.blocked %}
+        <p class="pill warn">{{ account.blocked }}</p>
+      {% elif account.warning %}
+        <p class="pill warn">80% or more of the monthly limit used.</p>
+      {% endif %}
+    </section>
+  {% endfor %}
+</div>

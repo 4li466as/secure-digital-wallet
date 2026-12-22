@@ -1,0 +1,37 @@
+flask>=3.0
+numpy>=1.26
+pillow>=10.0
+cryptography>=42.0
+
+# --- mandatory assignment components ---------------------------------------
+# MPI search. mpi4py needs a runtime:
+#   Windows: winget install --id Microsoft.msmpi --exact   (administrator)
+#   Linux:   sudo apt install -y mpich libmpich-dev
+mpi4py>=3.1
+
+# Optional GPU preprocessing or isolated simulator checks: install numba separately.
+# Normal operation uses NumPy on CPU when CUDA is unavailable.
+
+# --- integrated open-source analysis tools (optional) ---------------------- #
+# Every adapter reports its own status; a missing package or model only
+# disables that one component.  On a machine without an NVIDIA GPU install
+# the CPU build of torch:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+faiss-cpu>=1.8
+onnxruntime>=1.17
+opencv-python-headless>=4.9
+insightface>=0.7
+google-cloud-vision>=3.0
+c2pa-python>=0.39
+defusedxml>=0.7
+torch>=2.2
+torchvision>=0.17
+efficientnet_pytorch>=0.7
+transformers>=4.40
+easyocr>=1.7
+openai-clip>=1.0
+requests>=2.31
+beautifulsoup4>=4.12
+
+# Screenshot capture script only (scripts/capture_screenshots.py)
+# websocket-client

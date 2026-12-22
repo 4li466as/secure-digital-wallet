@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Benchmarks · SecureDigitalWallet{% endblock %}
+{% block content %}
+<div class="page-intro">
+  <h1>Performance evaluation</h1>
+  <p class="lede">
+    Reports from <code>scripts/bench_mpi.py</code> and the optional
+    <code>scripts/bench_cuda.py</code> appear here with their original run dates.
+  </p>
+</div>
+
+<section class="card">
+  <h2>{{ icon('Cpu') }}Environment</h2>
+  <dl class="kv">
+    <dt>MPI launcher</dt>
+    <dd>
+      {% if mpi %}<span class="pill ok">{{ mpi }}</span>
+      {% else %}<span class="pill warn">none — benchmark reports simulated ranks</span>{% endif %}
+    </dd>
+    <dt>CUDA device</dt>
+    <dd>
+      {% if device.available %}<span class="pill ok">{{ device.name }}</span>
+      {% else %}<span>{{ device.note }}</span>{% endif %}
+    </dd>
+  </dl>
+</section>
+
+{% if reports %}
+  {% for r in reports %}
+    <section class="card">
+      <h2>{{ r.title }}</h2>
+      <p class="hint">
+        Generated {{ r.generated_at }}
+        {% for k, v in (r.meta or {}).items() %} · {{ k }}: {{ v }}{% endfor %}
+      </p>
+      {% if r.rows %}<table class="table">
+        <thead>
+          <tr>{% for c in r.columns %}<th>{{ c }}</th>{% endfor %}</tr>
+        </thead>
+        <tbody>
+          {% for row in r.rows %}
+            <tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>{% endif %}
+      {% if r.notes %}
+        <ul class="flags">{% for n in r.notes %}<li>{{ n }}</li>{% endfor %}</ul>
+      {% endif %}
+    </section>
+  {% endfor %}
+{% else %}
+  <section class="card">
+    <p class="empty">
+      No benchmark reports yet. Run the scripts above to populate this page with median wall-clock
+      times, speedup, efficiency and load balance.
+    </p>
+  </section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}Scan results · SecureDigitalWallet{% endblock %}
+{% block content %}
+{% set t = timings %}
+<div class="page-intro">
+  <div>
+    <h1>Scan <code>{{ scan.id[:8] }}</code></h1>
+    <p class="lede">
+      {{ scan.mode }} scan · scope: {% for k in scope %}<span class="pill">{{ k }}</span>{% endfor %}
+      · transport <span class="pill {{ 'ok' if scan.transport == 'mpi-mpi4py' else 'muted' }}">{{ scan.transport }}</span>
+      · {{ scan.ranks }} rank(s)
+    </p>
+  </div>
+  <form action="{{ url_for('report_create', scan_id=scan.id) }}" method="post">
+    <button class="btn primary" type="submit">{{ icon('FileCheck') }}Build evidence package</button>
+  </form>
+</div>
+
+{% if scan.status == 'failed' %}
+  <div class="flash error">
+    This scan did not finish. {{ scan.notes or 'No error detail was recorded.' }}
+    Its results are incomplete. Start a new scan from <a href="{{ url_for('scan_form') }}">New scan</a>.
+  </div>
+{% endif %}
+
+{% if scan.transport == 'simulated-ranks' %}
+  <div class="flash info">
+    No MPI runtime (mpi4py + mpiexec) is installed on this host, so the same partition and
+    matching code ran in a process pool. Results are correct; the transport is labelled
+    <strong>simulated ranks</strong> and must not be presented as an MPI run.
+  </div>
+{% endif %}
+
+<p class="hint">This scan uses a simulated source corpus. Source references identify generated fixtures.</p>
+{% set baseline = t.deepfake_model == 'baseline-spectral-v1' %}
+{% if baseline %}
+  <p class="hint">The spectral baseline is untrained. Its scores are placeholders for the assignment workflow.</p>
+{% endif %}
+
+<div class="statgrid wide">
+  <div class="stat"><span>{{ summary.exact }}</span><label>exact SHA-256 matches</label></div>
+  <div class="stat"><span>{{ summary.near }}</span><label>perceptual matches ≥ 60%</label></div>
+  <div class="stat"><span>{{ summary.flagged }}</span><label>{{ 'placeholder scores at or above threshold' if baseline else 'flagged by deepfake threshold' }}</label></div>
+  <div class="stat"><span>{{ summary.no_match }}</span><label>no-match candidates</label></div>
+  <div class="stat"><span>{{ summary.unavailable }}</span><label>unavailable sources</label></div>
+</div>
+
+<section class="card">
+  <h2>Qualifying candidates</h2>
+  {% if results %}
+    <table class="table results">
+      <thead>
+        <tr>
+          <th>Evidence</th><th>Source</th><th>Type</th><th>Similarity</th>
+          <th>{{ 'Placeholder score' if baseline else 'Deepfake score' }}</th><th>Metadata</th><th>Collected</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in results %}
+          <tr>
+            <td>
+              <img class="mini" src="{{ url_for('candidate_preview', scan_id=scan.id, result_id=r.id) }}"
+                   alt="matched candidate">
+            </td>
+            <td>
+              <strong>{{ r.source_category }}</strong>
+              <code class="tiny block">{{ r.source_ref }}</code>
+            </td>
+            <td>
+              <span class="pill {{ 'ok' if r.exact_match else 'muted' }}">
+                {{ 'exact' if r.exact_match else 'near' }}
+              </span>
+              <span class="tiny block muted">{{ r.candidate_kind }}</span>
+              <code class="tiny block">pHash {{ r.candidate_phash }}</code>
+              <span class="tiny block muted">from rank {{ r.rank }}</span>
+            </td>
+            <td>
+              <div class="meter"><span style="width: {{ r.similarity }}%"></span></div>
+              <span class="tiny">{{ '%.1f' | format(r.similarity) }}%</span>
+            </td>
+            <td>
+              {% if r.deepfake_score is not none %}
+                <div class="meter {{ 'danger' if not baseline and r.deepfake_score >= r.deepfake_threshold else '' }}">
+                  <span style="width: {{ r.deepfake_score }}%"></span>
+                </div>
+                <span class="tiny">{{ '%.1f' | format(r.deepfake_score) }}% · thr {{ r.deepfake_threshold }}%</span>
+                <span class="tiny block muted">{{ r.deepfake_model }} · {{ r.deepfake_device }}</span>
+                {% if not baseline %}<span class="tiny block">{{ r.deepfake_note }}</span>{% endif %}
+              {% else %}
+                <span class="tiny muted">{{ r.deepfake_note }}</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if r.metadata_flags %}
+                <ul class="flags">
+                  {% for f in r.metadata_flags %}<li>{{ f }}</li>{% endfor %}
+                </ul>
+              {% else %}
+                <span class="tiny muted">no metadata flags</span>
+              {% endif %}
+              {% if r.metadata.camera_model %}
+                <span class="tiny block muted">
+                  {{ r.metadata.camera_make }} {{ r.metadata.camera_model }}
+                  {% if r.metadata.software %}· {{ r.metadata.software }}{% endif %}
+                </span>
+              {% endif %}
+              <code class="tiny block">SHA {{ r.evidence_sha256[:16] }}…</code>
+            </td>
+            <td class="tiny muted">{{ r.collected_at }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty">No candidate reached the 60% similarity rule. This is a genuine result, not an error.</p>
+  {% endif %}
+</section>
+
+{% if unavailable %}
+  <section class="card">
+    <h2>Unavailable sources</h2>
+    <p class="hint">Recorded separately from no-match results, as required.</p>
+    <table class="table">
+      <thead><tr><th>Category</th><th>Reason</th></tr></thead>
+      <tbody>
+        {% for r in unavailable %}
+          <tr><td>{{ r.metadata.label or r.source_category }}</td><td class="tiny">{{ r.metadata.note or r.deepfake_note }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endif %}
+
+<div class="grid two">
+  <section class="card">
+    <h2>Rank workload</h2>
+    {% if t.rank_stats %}
+      <table class="table">
+        <thead><tr><th>Rank</th><th>Candidates</th><th>Busy (s)</th></tr></thead>
+        <tbody>
+          {% for r in t.rank_stats %}
+            <tr><td>{{ r.rank }}</td><td>{{ r.candidates }}</td><td>{{ r.work_seconds }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="hint">
+        Partitioning is size-balanced so each rank receives a similar amount of fingerprint work.
+      </p>
+    {% else %}
+      <p class="empty">No rank statistics recorded.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Timings &amp; model evidence</h2>
+    <dl class="kv">
+      <dt>Corpus</dt><dd>{{ t.corpus_size }} candidates</dd>
+      <dt>Search wall</dt><dd>{{ t.search.wall_s }} s</dd>
+      <dt>Broadcast / scatter / gather</dt>
+      <dd>{{ t.search.bcast_s or '—' }} / {{ t.search.scatterv_s or '—' }} / {{ t.search.gatherv_s or '—' }} s</dd>
+      <dt>Deepfake model</dt><dd>{{ t.deepfake_model }} <span class="tiny muted">({{ t.deepfake_device }})</span></dd>
+      <dt>Preprocess / inference</dt>
+      <dd>{{ t.deepfake.preprocess }} ms / {{ t.deepfake.inference }} ms</dd>
+      <dt>CUDA kernel executed</dt>
+      <dd>
+        {% if t.deepfake_kernel.executed %}
+          yes · grid {{ t.deepfake_kernel.grid_blocks }} blocks × {{ t.deepfake_kernel.block_threads }} threads
+          on {{ t.deepfake_kernel.device }} (kernel {{ t.deepfake_kernel.kernel_ms }} ms,
+          H2D {{ t.deepfake_kernel.h2d_ms }} ms, D2H {{ t.deepfake_kernel.d2h_ms }} ms)
+        {% else %}
+          no — {{ t.deepfake_kernel.reason or 'CUDA device unavailable' }}
+        {% endif %}
+      </dd>
+      <dt>Undecodable candidates</dt><dd>{{ t.unsupported_candidates }}</dd>
+    </dl>
+    {% for note in t.deepfake_notes %}<p class="hint">{{ note }}</p>{% endfor %}
+  </section>
+</div>
+
+<section class="card">
+  <h2>No-match breakdown</h2>
+  <table class="table">
+    <thead><tr><th>Source category</th><th>Candidates with no qualifying match</th></tr></thead>
+    <tbody>
+      {% for cat, n in (t.no_match or {}).items() %}
+        <tr><td>{{ cat }}</td><td>{{ n }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="hint">
+    A 60% similarity rule produces false positives and false negatives: unrelated images can pass
+    the rule, and heavily edited copies can fall below it. Scores are not identity matches.
+  </p>
+</section>
+{% endblock %}

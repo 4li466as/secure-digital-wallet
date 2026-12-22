@@ -1,0 +1,36 @@
+{
+  "generated_at": "2026-12-18T00:09:59.500497+00:00",
+  "note": "Locally generated C2PA test fixtures. Test objects only. Do not treat them as evidence about any real file.",
+  "upstream_test_certificate_source": "https://github.com/contentauth/c2pa-python/tree/main/tests/fixtures",
+  "files": {
+    "expired_certificate.jpg": {
+      "bytes": 51146,
+      "sha256": "3103662547f8f3d3684e702a3f914cdf08cbb315f4b29e9bb839c43ad1573bf6"
+    },
+    "no_manifest.jpg": {
+      "bytes": 2103,
+      "sha256": "e32a402a8ac59548a64dbf852f0b2e60d4225b49f017f52544d15ed513be2d9b"
+    },
+    "tampered_after_signing.jpg": {
+      "bytes": 51370,
+      "sha256": "070c6c57b3cbfba1dbf3697b16d5e20e263a182d8e736f22c8cd3768cc0ecd65"
+    },
+    "untrusted_signer.jpg": {
+      "bytes": 51138,
+      "sha256": "0d966909172d7bb7c71bdcdc8dfb185d5f7ea231d9be58df761e40620804308c"
+    },
+    "valid_signed.jpg": {
+      "bytes": 51370,
+      "sha256": "278176614a02ad62013d7b4111cf2e2641c97e5c2e094526e1b1a5fcc7599948"
+    }
+  },
+  "details": {
+    "valid_signed": {
+      "certificate": "c2pa-python public test certificate (FOR TESTING_ONLY)",
+      "test_only": true
+    },
+    "tampered_after_signing": {
+      "changed_byte_offset": 12842
+    }
+  }
+}

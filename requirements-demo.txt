@@ -1,0 +1,4 @@
+-r requirements.txt
+waitress>=3.0.2
+playwright>=1.45
+gdown>=5.2

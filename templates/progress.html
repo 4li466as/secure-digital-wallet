@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Scan running · SecureDigitalWallet{% endblock %}
+{% block content %}
+<div class="page-intro">
+  <h1>Scan <code>{{ scan.id[:8] }}</code> running</h1>
+  <p class="lede">
+    {{ scan.mode }} scan · {{ scan.ranks }} rank(s) · similarity threshold 60% ·
+    deepfake threshold {{ scan.deepfake_threshold }}%
+  </p>
+  <p class="hint">
+    Selected sources
+    {% for source in source_status %}
+      <span class="pill {{ 'warn' if not source.available }}">{{ source.label }}{% if not source.available %} · unavailable{% endif %}</span>
+    {% endfor %}
+  </p>
+</div>
+
+<section class="card" id="progress-card" data-scan="{{ scan.id }}">
+  <div class="progress"><div class="progress-fill" id="bar" style="width:5%"></div></div>
+  <p class="stage" id="stage">queued</p>
+  <p class="hint" id="message">Waiting for the pipeline to start…</p>
+  <ul class="steps" id="steps">
+    <li data-stage="prepare">Decrypt registered images</li>
+    <li data-stage="corpus">Build authorised candidate corpus</li>
+    <li data-stage="search">MPI distributed fingerprint search</li>
+    <li data-stage="detect">Candidate image analysis</li>
+    <li data-stage="forensics">Forensic metadata extraction</li>
+    <li data-stage="persist">Persist results &amp; audit record</li>
+  </ul>
+  <p id="error" class="flash error" hidden></p>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  window.WALLET_SCAN_ID = "{{ scan.id }}";
+</script>
+{% endblock %}

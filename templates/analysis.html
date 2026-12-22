@@ -1,0 +1,636 @@
+{% extends "base.html" %}
+{% block title %}Image analysis · SecureDigitalWallet{% endblock %}
+{% block content %}
+{% set img = result.image if result else {} %}
+{% set search = components.get('existing_search') %}
+{% set faiss = components.get('faiss') %}
+{% set exif = components.get('exif') %}
+{% set forensics = components.get('forensics') %}
+{% set face = components.get('face_detection') %}
+{% set df = components.get('deepfake') %}
+{% set cat = components.get('manipulation_localization') %}
+
+{% macro manual_google_lens() %}
+  <div class="btn-row">
+    <a class="btn primary" href="https://lens.google.com/" target="_blank"
+       rel="noopener noreferrer" aria-describedby="lens-help">Search with Google Lens</a>
+    <span id="lens-help" class="hint">Opens Google Lens. Select your image there to search for visually similar images online.</span>
+  </div>
+{% endmacro %}
+
+<div class="page-intro analysis-intro">
+  <a class="back-link" href="{{ url_for('analysis_index') }}">{{ icon('ArrowLeft') }}All images and tool status</a>
+  <h1>Image analysis <code>{{ image.id[:8] }}</code></h1>
+  <p class="lede">{{ image.original_name }} · {{ image.mime }} · {{ image.size_bytes }} bytes</p>
+  <form action="{{ url_for('analysis_run', image_id=image.id) }}" method="post" class="stack">
+    <input type="hidden" name="enable_faiss" value="on">
+    <input type="hidden" name="enable_forensics" value="on">
+    <input type="hidden" name="enable_face" value="on">
+    <input type="hidden" name="enable_deepfake" value="on">
+    <input type="hidden" name="enable_localization" value="on">
+    <input type="hidden" name="enable_reverse_image_search" value="on">
+    <input type="hidden" name="enable_provenance" value="on">
+    <input type="hidden" name="enable_ai_detection" value="on">
+    <input type="hidden" name="enable_ocr" value="on">
+    <label class="checkline"><input type="checkbox" name="reverse_search_consent" value="on">
+      I consent to sending this image to external reverse-image-search providers.</label>
+    <button class="btn primary" type="submit">{{ icon('ScanLine') }}Run integrated analysis</button>
+  </form>
+</div>
+
+{% if not result %}
+  <section class="card">
+    <p class="empty">No integrated analysis is stored for this image yet. Press
+      <strong>Run integrated analysis</strong>. The image is decoded once; every optional tool
+      reports its own status and the encrypted original is not changed.</p>
+  </section>
+  <section class="card">
+    <h2>{{ icon('Search') }}Reverse image search</h2>
+    {{ manual_google_lens() }}
+    {% include '_url_search.html' %}
+  </section>
+{% else %}
+  {% if result.overall == 'failed' %}
+    <div class="flash error">
+      The image could not be decoded for analysis.
+      {% for c in result.components if c.state == 'error' %}{{ c.reason }}{% endfor %}
+      The encrypted original in the vault was not changed.
+    </div>
+  {% elif result.overall == 'partial' %}
+    <div class="flash info">The analysis finished with at least one component error. Each component status is listed below and at the end of the page.</div>
+  {% endif %}
+
+  <!-- ================================================== Image information -->
+  <section class="card image-info">
+    <h2>{{ icon('Image') }}Image information</h2>
+    <div class="grid two">
+      <div>
+        <img class="artifact" src="{{ url_for('thumb', image_id=image.id) }}" alt="image preview">
+        <p class="hint">Preview served from the Fernet-encrypted vault copy.</p>
+      </div>
+      <dl class="kv">
+        <dt>Original name</dt><dd>{{ img.original_name }}</dd>
+        <dt>SHA-256</dt><dd><code class="tiny">{{ img.sha256 }}</code></dd>
+        <dt>pHash (64-bit)</dt><dd><code>{{ img.phash }}</code></dd>
+        {% if img.width is defined %}
+          <dt>Dimensions</dt><dd>{{ img.width }} × {{ img.height }} px</dd>
+        {% endif %}
+        <dt>Decrypted bytes match vault</dt>
+        <dd>
+          {% if img.hashes_match is defined %}
+            <span class="pill {{ 'ok' if img.hashes_match else 'warn' }}">{{ 'yes' if img.hashes_match else 'NO — bytes changed' }}</span>
+          {% else %}—{% endif %}
+        </dd>
+        <dt>Analysed at</dt><dd>{{ result.generated_at }} · overall status <strong>{{ result.overall }}</strong></dd>
+      </dl>
+    </div>
+  </section>
+
+  <!-- ================================================== Similarity search -->
+  <section class="card">
+    <h2>{{ icon('Search') }}Similarity search</h2>
+    <p class="hint">Three separate results. SHA-256 is an exact byte match, pHash is perceptual similarity and FAISS is embedding similarity. They are never merged into one score.</p>
+
+    <h3>1 · SHA-256 exact file match <span class="pill muted">existing search{% if search and search.state == 'ok' %} · {{ search.data.transport }}{% endif %}</span></h3>
+    {% if search and search.state == 'ok' %}
+      {% set exact_matches = search.data.matches | selectattr('exact_match') | list %}
+      {% if exact_matches %}
+        <table class="table">
+          <thead><tr><th>Registered image</th><th>SHA-256</th><th>Result</th></tr></thead>
+          <tbody>
+            {% for m in exact_matches %}
+              <tr><td>{{ m.name }}</td><td class="tiny"><code>{{ m.candidate_sha256 }}</code></td><td><span class="pill ok">exact match</span></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="empty">No other registered image has the same SHA-256 hash.</p>
+      {% endif %}
+
+      <h3>2 · pHash perceptual similarity ≥ {{ search.data.similarity_threshold }} %</h3>
+      {% set near_matches = search.data.matches | rejectattr('exact_match') | list %}
+      {% if near_matches %}
+        <table class="table">
+          <thead><tr><th>Registered image</th><th>pHash</th><th>Similarity</th></tr></thead>
+          <tbody>
+            {% for m in near_matches %}
+              <tr><td>{{ m.name }}</td><td class="tiny"><code>{{ m.candidate_phash }}</code></td><td>{{ '%.1f'|format(m.similarity) }} %</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="empty">No other registered image reached the {{ search.data.similarity_threshold }} % rule.</p>
+      {% endif %}
+      <p class="hint">{{ search.data.note }}</p>
+      <p class="tiny muted">Scanned {{ search.data.scanned }} registered image(s). Elapsed {{ search.elapsed_ms }} ms.</p>
+    {% else %}
+      <p class="empty">{{ search.reason if search else 'Existing search did not run.' }}</p>
+    {% endif %}
+
+    <h3>3 · FAISS embedding-based visual similarity</h3>
+    {% if faiss and faiss.state == 'ok' %}
+      <p class="tiny muted">{{ faiss.model }} · {{ faiss.data.dimension }}-d · {{ faiss.data.indexed }} image(s) indexed · elapsed {{ faiss.elapsed_ms }} ms</p>
+      {% if faiss.data.results %}
+        <table class="table">
+          <thead><tr><th>Registered image</th><th>Image ID</th><th>Cosine similarity</th></tr></thead>
+          <tbody>
+            {% for h in faiss.data.results %}
+              <tr>
+                <td>{{ h.name }}</td>
+                <td class="tiny"><a href="{{ url_for('image_analysis', image_id=h.image_id) }}"><code>{{ h.image_id }}</code></a></td>
+                <td>
+                  <div class="meter"><span style="width: {{ (h.score * 100) | round(1) }}%"></span></div>
+                  <span class="tiny">{{ '%.4f'|format(h.score) }}</span>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="empty">No other registered image is in the FAISS index yet.</p>
+      {% endif %}
+      {% if faiss.data.index_sync.warning %}<p class="hint">Index note: {{ faiss.data.index_sync.warning }}</p>{% endif %}
+      <p class="hint">{{ faiss.data.note }}</p>
+    {% else %}
+      <p class="empty">{{ faiss.reason if faiss else 'FAISS did not run.' }}</p>
+    {% endif %}
+  </section>
+
+  <!-- ================================================== Deepfake analysis -->
+  <section class="card">
+    <h2>{{ icon('ScanFace') }}Deepfake analysis — Self-Blended Images</h2>
+    {% if df and df.state == 'ok' %}
+      <dl class="kv">
+        <dt>Model</dt><dd>{{ df.model }} <span class="tiny muted">({{ df.device }})</span></dd>
+        <dt>Model status</dt><dd><span class="pill ok">ok</span></dd>
+        <dt>Prediction</dt><dd><strong>{{ df.data.label }}</strong></dd>
+        <dt>Confidence</dt><dd>{{ '%.1f'|format(df.data.confidence * 100) }} %</dd>
+        <dt>Fakeness score</dt><dd>{{ '%.4f'|format(df.data.fakeness) }} <span class="tiny muted">(threshold {{ df.data.threshold }})</span></dd>
+      </dl>
+      {% if df.data.faces %}
+        <table class="table">
+          <thead><tr><th>Face</th><th>Bounding box</th><th>Fakeness</th><th>Label</th></tr></thead>
+          <tbody>
+            {% for f in df.data.faces %}
+              <tr>
+                <td>{{ loop.index }}</td>
+                <td class="tiny"><code>{{ f.bbox }}</code></td>
+                <td>{{ '%.4f'|format(f.fakeness) }}</td>
+                <td><span class="pill {{ 'danger' if f.label == 'fake' else 'ok' }}">{{ f.label }}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+      <p class="hint">{{ df.data.meaning }} {{ df.data.caveat }}</p>
+    {% else %}
+      <p class="empty">
+        <span class="pill warn">{{ df.state if df else 'not run' }}</span>
+        {{ df.reason if df else '' }}
+      </p>
+    {% endif %}
+  </section>
+
+  <!-- ================================================== Localization -->
+  <section class="card">
+    <h2>{{ icon('ScanLine') }}Manipulation localization — CAT-Net</h2>
+    {% if cat and cat.state == 'ok' %}
+      <div class="grid three">
+        <figure>
+          <img class="artifact" src="{{ url_for('thumb', image_id=image.id) }}" alt="original image">
+          <figcaption class="tiny muted">Original</figcaption>
+        </figure>
+        <figure>
+          <img class="artifact" src="{{ url_for('analysis_artifact', image_id=image.id, name=cat.data.artifacts.heatmap) }}" alt="CAT-Net heatmap">
+          <figcaption class="tiny muted">Predicted manipulation probability (heatmap)</figcaption>
+        </figure>
+        <figure>
+          <img class="artifact" src="{{ url_for('analysis_artifact', image_id=image.id, name=cat.data.artifacts.overlay) }}" alt="CAT-Net overlay">
+          <figcaption class="tiny muted">Overlay on the original</figcaption>
+        </figure>
+      </div>
+      <dl class="kv">
+        <dt>Model</dt><dd>{{ cat.model }} <span class="tiny muted">({{ cat.device }}, independent of the project CUDA kernel)</span></dd>
+        <dt>Max probability</dt><dd>{{ '%.4f'|format(cat.data.max_probability) }}</dd>
+        <dt>Mean probability</dt><dd>{{ '%.4f'|format(cat.data.mean_probability) }}</dd>
+        <dt>Suspicious area (≥ {{ cat.data.threshold }})</dt><dd>{{ '%.2f'|format(cat.data.suspicious_area_fraction * 100) }} % of the image</dd>
+        <dt>Preprocess / inference</dt><dd>{{ cat.data.preprocess_ms }} ms / {{ cat.data.inference_ms }} ms · elapsed {{ cat.elapsed_ms }} ms</dd>
+      </dl>
+      {% if cat.data.regions %}
+        <h3>Most suspicious regions</h3>
+        <table class="table">
+          <thead><tr><th>Region</th><th>Bounding box (x0, y0, x1, y1)</th><th>Area</th><th>Mean probability</th></tr></thead>
+          <tbody>
+            {% for r in cat.data.regions %}
+              <tr>
+                <td>{{ loop.index }}</td>
+                <td class="tiny"><code>{{ r.bbox }}</code></td>
+                <td>{{ '%.2f'|format(r.area_fraction * 100) }} %</td>
+                <td>{{ '%.4f'|format(r.mean_probability) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="hint">No region reached the {{ cat.data.threshold }} probability threshold.</p>
+      {% endif %}
+      <p class="hint">{{ cat.data.note }}</p>
+      <p class="tiny muted">{{ cat.data.preprocess_note }} Input {{ cat.data.original_size[0] }} × {{ cat.data.original_size[1] }} px{% if cat.data.inference_resized %}, resized for CPU inference{% endif %}.</p>
+    {% else %}
+      <p class="empty">
+        <span class="pill warn">{{ cat.state if cat else 'not run' }}</span>
+        {{ cat.reason if cat else '' }}
+      </p>
+    {% endif %}
+  </section>
+
+  <!-- ================================================== Digital forensics -->
+  <section class="card">
+    <h2>{{ icon('Fingerprint') }}Digital forensics</h2>
+    <h3>EXIF metadata findings <span class="pill muted">existing wallet.forensics.extract</span></h3>
+    {% if exif and exif.state == 'ok' %}
+      <dl class="kv">
+        <dt>EXIF present</dt><dd>{{ 'yes' if exif.data.exif_present else 'no' }}</dd>
+        <dt>Camera</dt><dd>{{ exif.data.camera_make }} {{ exif.data.camera_model }}</dd>
+        <dt>Software</dt><dd>{{ exif.data.software or '—' }}</dd>
+        <dt>Captured</dt><dd>{{ exif.data.datetime_original or exif.data.datetime or '—' }}</dd>
+        <dt>GPS present</dt><dd>{{ 'yes (coordinates withheld)' if exif.data.gps_present else 'no' }}</dd>
+        <dt>Evidence SHA-256</dt><dd><code class="tiny">{{ exif.data.evidence_sha256 }}</code></dd>
+      </dl>
+      {% if exif.data.flags %}
+        <ul class="flags">{% for f in exif.data.flags %}<li>{{ f }}</li>{% endfor %}</ul>
+      {% else %}
+        <p class="tiny muted">No metadata flags.</p>
+      {% endif %}
+      <p class="tiny muted">{{ exif.data.limitations }}</p>
+    {% else %}
+      <p class="empty">{{ exif.reason if exif else 'EXIF analysis did not run.' }}</p>
+    {% endif %}
+
+    <h3>Sherloq-style forensic techniques</h3>
+    {% if forensics and forensics.state == 'ok' %}
+      <div class="grid two">
+        <div>
+          <h4>Error Level Analysis</h4>
+          <img class="artifact" src="{{ url_for('analysis_artifact', image_id=image.id, name=forensics.data.artifacts.ela) }}" alt="ELA visualization">
+          <dl class="kv">
+            <dt>Re-save quality</dt><dd>{{ forensics.data.ela.quality }} · amplified ×{{ forensics.data.ela.amplify }}</dd>
+            <dt>Mean / P99 / max abs error</dt>
+            <dd>{{ forensics.data.ela.mean_abs_error }} / {{ forensics.data.ela.p99_abs_error }} / {{ forensics.data.ela.max_abs_error }}</dd>
+          </dl>
+        </div>
+        <div>
+          <h4>Noise residual</h4>
+          <img class="artifact" src="{{ url_for('analysis_artifact', image_id=image.id, name=forensics.data.artifacts.noise) }}" alt="Noise residual visualization">
+          <dl class="kv">
+            <dt>Noise std / mean abs</dt><dd>{{ forensics.data.noise.noise_std }} / {{ forensics.data.noise.noise_mean_abs }}</dd>
+            <dt>Pixels with |residual| ≥ 8</dt><dd>{{ '%.2f'|format(forensics.data.noise.high_noise_fraction * 100) }} %</dd>
+          </dl>
+        </div>
+      </div>
+
+      <h4>JPEG compression indicators</h4>
+      <dl class="kv">
+        <dt>Container format</dt><dd>{{ forensics.data.jpeg.container_format }}</dd>
+        <dt>Quantization tables</dt><dd>{{ forensics.data.jpeg.quantization_tables if forensics.data.jpeg.quantization_tables is defined else '— (not a JPEG file)' }}</dd>
+        {% if forensics.data.jpeg.estimated_save_quality is not none and forensics.data.jpeg.estimated_save_quality is defined %}
+          <dt>Estimated save quality</dt><dd>{{ forensics.data.jpeg.estimated_save_quality }} <span class="tiny muted">(best match to the standard JPEG luminance table)</span></dd>
+        {% endif %}
+        {% if forensics.data.jpeg.chroma_subsampling is defined %}<dt>Chroma subsampling</dt><dd>{{ forensics.data.jpeg.chroma_subsampling }}</dd>{% endif %}
+        {% if forensics.data.jpeg.ghost_min_error_quality is defined %}
+          <dt>JPEG ghost scan</dt><dd>lowest re-compression error at quality {{ forensics.data.jpeg.ghost_min_error_quality }}</dd>
+        {% endif %}
+      </dl>
+      {% if forensics.data.jpeg.quantization_tables is defined and forensics.data.jpeg.quantization_tables %}
+        <p class="tiny muted">Luminance table (zig-zag): <code>{{ forensics.data.jpeg.luminance_table }}</code></p>
+      {% endif %}
+      <p class="tiny muted">{{ forensics.data.metadata_overview.width }} × {{ forensics.data.metadata_overview.height }} px,
+        {{ forensics.data.metadata_overview.file_size_bytes }} bytes, mode {{ forensics.data.metadata_overview.mode }},
+        ICC profile {{ 'present' if forensics.data.metadata_overview.icc_profile_present else 'absent' }}.</p>
+      {% if forensics.data.bitplanes and forensics.data.frequency and forensics.data.color
+            and forensics.data.splicing and forensics.data.resampling and forensics.data.copy_move %}
+        {% set f = forensics.data %}
+        <details>
+          <summary>Bit planes, frequency, color and editing indicators</summary>
+          <dl class="kv">
+            <dt>Low / high bit-plane energy</dt><dd>{{ f.bitplanes.low_bit_energy }} / {{ f.bitplanes.high_bit_energy }}</dd>
+            <dt>High-frequency energy ratio</dt><dd>{{ f.frequency.high_frequency_energy_ratio | default('—') }}</dd>
+            <dt>FFT spectral flatness</dt><dd>{{ f.frequency.spectral_flatness | default('—') }}</dd>
+            <dt>Mean HSV saturation (0–255)</dt><dd>{{ f.color.saturation_mean }}</dd>
+            <dt>Noise spread across splicing-analysis blocks</dt><dd>{{ f.splicing.noise_std_spread }}</dd>
+            <dt>Resampling peak-to-median ratio</dt><dd>{{ f.resampling.peak_to_median_ratio }}</dd>
+            <dt>Possible copy-move keypoint pairs</dt><dd>{{ f.copy_move.duplicate_pairs }}</dd>
+          </dl>
+          {% if f.artifacts.bitplanes is defined %}
+            <img class="artifact" loading="lazy" src="{{ url_for('analysis_artifact', image_id=image.id, name=f.artifacts.bitplanes) }}" alt="Bit-plane visualization">
+          {% endif %}
+        </details>
+      {% endif %}
+      <p class="hint">{{ forensics.data.disclaimer }} {{ forensics.data.reference }}</p>
+    {% else %}
+      <p class="empty">{{ forensics.reason if forensics else 'Forensic techniques did not run.' }}</p>
+    {% endif %}
+  </section>
+
+  <!-- ================================================== Reverse image search -->
+  <section class="card">
+    <h2>{{ icon('Search') }}Reverse image search</h2>
+    {{ manual_google_lens() }}
+    {% include '_url_search.html' %}
+    <h3>Integrated search providers</h3>
+    {% set ris = components.get('reverse_image_search') %}
+    {% if ris and ris.data.providers %}
+      <p class="tiny muted">{{ ris.model }} · {{ ris.data.result_count }} result(s) · elapsed {{ ris.elapsed_ms }} ms</p>
+      {% if ris.reason %}<p class="hint">{{ ris.reason }}</p>{% endif %}
+      <p class="tiny muted">Image hashes: pHash {{ ris.data.hashes.phash if ris.data.hashes else '' }},
+        dHash {{ ris.data.hashes.dhash if ris.data.hashes else '' }},
+        aHash {{ ris.data.hashes.ahash if ris.data.hashes else '' }}</p>
+      <p class="tiny muted">Variants generated: {{ ris.data.image_variants | join(', ') }}</p>
+      {% if ris.data.providers %}
+        <table class="table">
+          <thead><tr><th>Provider</th><th>State</th><th>Results</th><th>Note</th></tr></thead>
+          <tbody>
+            {% for p in ris.data.providers %}
+              <tr>
+                <td><code>{{ 'Google Lens (automatic)' if p.provider == 'google_lens' else p.provider }}</code></td>
+                <td><span class="pill {{ 'ok' if p.state == 'ok' else 'warn' }}">{{ p.state }}</span></td>
+                <td>{{ p.count if p.count is defined else 0 }}</td>
+                <td class="tiny muted">{{ p.reason or '' }} {{ p.configuration or '' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+      {% if ris.data.results %}
+        <table class="table">
+          <thead><tr><th>Provider</th><th>Source URL</th><th>Title</th><th>Match</th><th>Provider score</th></tr></thead>
+          <tbody>
+            {% for r in ris.data.results %}
+              <tr>
+                <td class="tiny"><code>{{ r.provider }}</code></td>
+                <td class="tiny">
+                  {% if r.source_url.startswith(('https://', 'http://')) %}
+                    <a href="{{ r.source_url }}" target="_blank" rel="noopener">{{ r.source_url[:60] }}</a>
+                  {% else %}{{ r.source_url[:60] or '—' }}{% endif %}
+                </td>
+                <td class="tiny">{{ r.page_title }}</td>
+                <td class="tiny">{{ r.match_type }}</td>
+                <td class="tiny">
+                  {% if r.similarity_score is defined and r.similarity_score is not none %}
+                    {% if r.provider in ('iqdb', 'saucenao') %}{{ '%.2f'|format(r.similarity_score * 100) }} %
+                    {% else %}{{ r.similarity_score }}{% endif %}
+                  {% else %}—{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% elif ris.state == 'ok' %}
+        <p class="empty">No results returned by the configured providers.</p>
+      {% endif %}
+      <p class="hint">{{ ris.data.note }}</p>
+    {% else %}
+      <p class="empty">
+        <span class="pill warn">{{ ris.state if ris else 'not run' }}</span>
+        {{ ris.reason if ris else '' }}
+      </p>
+    {% endif %}
+  </section>
+
+  <!-- ================================================== Provenance -->
+  <section class="card">
+    <h2>{{ icon('FileCheck') }}Image provenance — C2PA / Content Credentials (Origin Lens-inspired)</h2>
+    {% set prov = components.get('provenance') %}
+    {% if prov and prov.state == 'ok' %}
+      {% set c2pa = prov.data.c2pa %}
+      <dl class="kv">
+        <dt>C2PA present</dt><dd>{{ 'yes' if c2pa.present else ('undetermined' if c2pa.error else 'no') }}</dd>
+        <dt>Validation state</dt><dd>{{ c2pa.validation_state or '—' }}
+          {% if c2pa.valid is not none %} (valid={{ c2pa.valid }}){% endif %}</dd>
+        <dt>Signature valid</dt><dd>{{ '—' if c2pa.signature_valid is none else c2pa.signature_valid }}</dd>
+        <dt>Content hash valid</dt><dd>{{ '—' if c2pa.content_hash_valid is none else c2pa.content_hash_valid }}</dd>
+        <dt>Signing credential trusted</dt><dd>{{ '—' if c2pa.signing_credential_trusted is none else c2pa.signing_credential_trusted }}</dd>
+        <dt>Certificate expired</dt><dd>{{ c2pa.certificate_expired }}</dd>
+        <dt>Claim generator</dt><dd>{{ c2pa.claim_generator or '—' }}</dd>
+        <dt>Signer</dt><dd>{{ c2pa.signer_name or '—' }}{% if c2pa.signed_at %} · {{ c2pa.signed_at }}{% endif %}</dd>
+        <dt>Actions</dt><dd>{{ c2pa.actions | length }} recorded</dd>
+        <dt>Ingredients</dt><dd>{{ c2pa.ingredients | length }}</dd>
+        <dt>Assertions</dt><dd>{{ c2pa.assertions | join(', ') if c2pa.assertions else '—' }}</dd>
+        <dt>Digital source types</dt><dd>{{ c2pa.digital_source_types | join(', ') if c2pa.digital_source_types else '—' }}</dd>
+        <dt>AI indicators</dt><dd>{{ prov.data.ai_indicators | join(', ') if prov.data.ai_indicators else 'none detected' }}</dd>
+      </dl>
+      {% if c2pa.validation_failures %}
+        <p class="hint">Validation failures: {{ c2pa.validation_failures | join(', ') }}</p>
+      {% endif %}
+      {% if c2pa.error %}<p class="hint">{{ c2pa.error }}</p>{% endif %}
+      <h3>Comprehensive metadata</h3>
+      {% set m = prov.data.metadata %}
+      <dl class="kv">
+        <dt>Format / dimensions</dt><dd>{{ m.format }} · {{ m.width }} × {{ m.height }} px · {{ m.mode }}</dd>
+        <dt>File size</dt><dd>{{ m.file_size_bytes }} bytes</dd>
+        <dt>EXIF tags</dt><dd>{{ m.exif_tag_count }}</dd>
+        <dt>ICC profile</dt><dd>{{ 'present (' ~ m.icc_profile.size_bytes ~ ' bytes)' if m.icc_profile.present else 'absent' }}</dd>
+        <dt>Embedded thumbnail</dt><dd>{{ 'present' if m.embedded_thumbnail.present else 'absent' }}</dd>
+        <dt>PNG text chunks</dt><dd>{{ m.png_text_chunks | join(', ') if m.png_text_chunks else '—' }}</dd>
+        <dt>JPEG comment</dt><dd>{{ m.jpeg_comment or '—' }}</dd>
+        <dt>XMP</dt><dd>{{ 'present' if m.xmp else 'absent' }}</dd>
+      </dl>
+      {% if m.exif %}
+        <details>
+          <summary>EXIF tag values</summary>
+          <dl class="kv">
+            {% for tag, value in m.exif.items() %}
+              <dt>{{ tag }}</dt><dd>{{ value }}</dd>
+            {% endfor %}
+          </dl>
+        </details>
+      {% endif %}
+      {% if m.ai_indicator_hits %}
+        <p class="hint">AI indicator hits: {{ m.ai_indicator_hits | join(', ') }}</p>
+      {% endif %}
+      <h3>SynthID</h3>
+      <p class="tiny muted">{{ prov.data.synthid.reason }}</p>
+      <p class="hint">{{ prov.data.disclaimer }}</p>
+    {% else %}
+      <p class="empty">
+        <span class="pill warn">{{ prov.state if prov else 'not run' }}</span>
+        {{ prov.reason if prov else '' }}
+      </p>
+    {% endif %}
+  </section>
+
+  <!-- ================================================== Face detection -->
+  <section class="card">
+    <h2>{{ icon('ScanFace') }}Face detection — InsightFace (optional)</h2>
+    {% if face and face.state == 'ok' %}
+      <p class="tiny muted">{{ face.model }} · elapsed {{ face.elapsed_ms }} ms · {{ face.data.identity_recognition }}</p>
+      {% if face.data.count %}
+        {% if face.data.artifact %}
+          <img class="artifact" src="{{ url_for('analysis_artifact', image_id=image.id, name=face.data.artifact) }}" alt="detected face regions">
+        {% endif %}
+        <table class="table">
+          <thead><tr><th>Face</th><th>Bounding box (x0, y0, x1, y1)</th><th>Detection score</th><th>Area share</th></tr></thead>
+          <tbody>
+            {% for f in face.data.faces %}
+              <tr>
+                <td>{{ loop.index }}</td>
+                <td class="tiny"><code>{{ f.bbox }}</code></td>
+                <td>{{ '%.3f'|format(f.det_score) }}</td>
+                <td>{{ '%.2f'|format(f.area_fraction * 100) }} %</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="empty">No face region was detected in this image. This is a normal result for images without faces.</p>
+      {% endif %}
+    {% else %}
+      <p class="empty">
+        <span class="pill warn">{{ face.state if face else 'not run' }}</span>
+        {{ face.reason if face else '' }}
+      </p>
+    {% endif %}
+  </section>
+
+  <!-- ================================================== General AI detection -->
+  <section class="card">
+    <h2>{{ icon('ScanLine') }}General AI-generated image detection</h2>
+    {% set baseline = components.get('ai_generated_detection') %}
+    {% set community = components.get('community_ai_detection') %}
+    {% set detectra = components.get('detectra_ai_detection') %}
+    {% set openfake = components.get('openfake_ai_detection') %}
+    {% set extended = result.get('ai_extended') %}
+    {% set assessment = result.get('ai_assessment') %}
+    {% if extended %}
+      <h3>Extended ensemble · {{ extended.assessment }}</h3>
+      <p>{{ extended.reason }}</p>
+      <dl class="kv">
+        <dt>Two-model ensemble vs. Detectra OpenFake</dt>
+        <dd>{{ {'agree': 'AI alert decisions agree', 'disagree': 'AI alert decisions disagree', 'not_comparable': 'Insufficient comparable results'}[extended.agreement] }}</dd>
+        <dt>AI alert rule</dt>
+        <dd>Two-model score ≥ {{ '%.6f' | format(extended.baseline_threshold) }} or OpenFake score ≥ {{ '%.6f' | format(extended.openfake_threshold) }}</dd>
+        <dt>Camera assessment rule</dt>
+        <dd>Two-model score &lt; {{ '%.6f' | format(extended.camera_baseline_upper) }} and OpenFake score &lt; {{ '%.6f' | format(extended.camera_openfake_upper) }}</dd>
+      </dl>
+      <p class="hint">These pixel estimates can be wrong. A low score cannot establish authenticity or identify a generator.</p>
+    {% endif %}
+    {% if assessment %}
+      <h3>CommunityForensics assessment · {{ assessment.label }}</h3>
+      <p>{{ assessment.reason }}</p>
+      <dl class="kv">
+        <dt>Original three detectors</dt>
+        <dd>{{ {'agree': 'Models agree', 'disagree': 'Models disagree', 'not_comparable': 'Insufficient comparable results'}[assessment.agreement] }}</dd>
+        {% if assessment.score is not none %}
+          <dt>Assessment score</dt><dd>{{ '%.4f' | format(assessment.score) }}</dd>
+          <dt>CommunityForensics assessment cutoff</dt><dd>AI at or above {{ '%.4f' | format(assessment.upper) }}</dd>
+        {% endif %}
+      </dl>
+    {% elif baseline or community %}
+      <h3>Inconclusive</h3>
+      <p>Rerun analysis to apply the current assessment policy to this image.</p>
+    {% else %}
+      <h3>Detection unavailable</h3>
+      <p>This saved analysis contains no detector results.</p>
+    {% endif %}
+    <p class="hint">AI detection is probabilistic. Scores reflect image patterns and can be wrong. Content Credentials are evaluated separately.</p>
+    {% set ensemble = result.get('ai_ensemble') if result else none %}
+    {% if ensemble %}
+      <h3>CommunityForensics and Detectra ensemble</h3>
+      <dl class="kv">
+        <dt>Separate assessment</dt><dd>{{ ensemble.assessment }}</dd>
+        {% if ensemble.score is not none %}
+          <dt>Combined score</dt><dd>{{ '%.4f' | format(ensemble.score) }}</dd>
+          <dt>Ensemble alert cutoff</dt><dd>{{ '%.4f' | format(ensemble.threshold) }}</dd>
+        {% else %}
+          <dt>Availability</dt><dd>Requires both validated model checkpoints and scores.</dd>
+        {% endif %}
+      </dl>
+    {% endif %}
+    {% for ai, model_title in [(baseline, 'UniversalFakeDetect baseline'), (community, 'CommunityForensics'), (detectra, 'Detectra v3'), (openfake, 'Detectra OpenFake')] %}
+      {% if ai or loop.first %}
+      <h3>{{ model_title }}</h3>
+      {% if ai and ai.state == 'ok' %}
+      <dl class="kv">
+        <dt>Model</dt><dd>{{ ai.model }} <span class="tiny muted">({{ ai.device }})</span></dd>
+        <dt>Availability</dt><dd>Available</dd>
+        <dt>Model classification</dt><dd><strong>{{ 'AI-generated flag' if ai.data.label == 'fake' else 'No AI-generated flag' }}</strong></dd>
+        <dt>Raw AI-generation score</dt><dd>{{ '%.6f'|format(ai.data.fake_probability) if ai == openfake else '%.4f'|format(ai.data.fake_probability) }}</dd>
+        <dt>Classification threshold</dt><dd>{{ ai.data.threshold }}</dd>
+        {% if ai.elapsed_ms is not none %}
+          <dt>Processing time</dt><dd>{{ '%.1f' | format(ai.elapsed_ms) }} ms</dd>
+        {% endif %}
+        {% if ai.data.model_revision %}
+          <dt>Model revision</dt><dd><code>{{ ai.data.model_revision }}</code></dd>
+        {% endif %}
+        {% if ai.data.backbone %}
+          <dt>Backbone</dt><dd><code>{{ ai.data.backbone }}</code></dd>
+        {% endif %}
+        {% if ai.data.checkpoint_sha256 %}
+          <dt>Checkpoint SHA-256</dt><dd><code style="overflow-wrap: anywhere">{{ ai.data.checkpoint_sha256 }}</code></dd>
+        {% endif %}
+      </dl>
+      <p class="hint">{{ ai.data.limitations }}</p>
+      {% else %}
+      <p class="empty">
+        <span class="pill warn">{{ ai.state if ai else 'not run' }}</span>
+        {{ ai.reason if ai else '' }}
+      </p>
+      {% endif %}
+      {% endif %}
+    {% endfor %}
+  </section>
+
+  <!-- ================================================== OCR -->
+  <section class="card">
+    <h2>{{ icon('ScanLine') }}OCR — EasyOCR</h2>
+    {% set ocr = components.get('ocr') %}
+    {% if ocr and ocr.state == 'ok' %}
+      <p class="tiny muted">{{ ocr.model }} · {{ ocr.data.region_count }} region(s) · elapsed {{ ocr.elapsed_ms }} ms</p>
+      {% if ocr.data.text %}
+        <pre class="tiny">{{ ocr.data.text }}</pre>
+      {% else %}
+        <p class="empty">No text detected.</p>
+      {% endif %}
+      {% if ocr.data.regions %}
+        <table class="table">
+          <thead><tr><th>Text</th><th>Confidence</th><th>Bounding box (x, y, w, h)</th></tr></thead>
+          <tbody>
+            {% for r in ocr.data.regions %}
+              <tr>
+                <td class="tiny">{{ r.text }}</td>
+                <td class="tiny">{{ '%.2f'|format(r.confidence * 100) }} %</td>
+                <td class="tiny"><code>{{ r.x }}, {{ r.y }}, {{ r.width }}, {{ r.height }}</code></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+    {% else %}
+      <p class="empty">
+        <span class="pill warn">{{ ocr.state if ocr else 'not run' }}</span>
+        {{ ocr.reason if ocr else '' }}
+      </p>
+    {% endif %}
+  </section>
+
+  <!-- ================================================== Component status -->
+  <section class="card">
+    <h2>{{ icon('Cpu') }}Component status</h2>
+    <table class="table">
+      <thead><tr><th>Component</th><th>State</th><th>Elapsed</th><th>Model / method</th><th>Runs on</th><th>Reason / note</th></tr></thead>
+      <tbody>
+        {% for c in result.components %}
+          <tr>
+            <td><code>{{ c.name }}</code></td>
+            <td><span class="pill {{ 'ok' if c.state == 'ok' else ('warn' if c.state in ('unavailable', 'error', 'no_faces') else 'muted') }}">{{ c.state }}</span></td>
+            <td class="tiny">{{ c.elapsed_ms if c.elapsed_ms is not none else '—' }} ms</td>
+            <td class="tiny">{{ c.model or '—' }}</td>
+            <td class="tiny">{{ c.device or '—' }}</td>
+            <td class="tiny">{{ c.reason or '—' }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endif %}
+{% endblock %}

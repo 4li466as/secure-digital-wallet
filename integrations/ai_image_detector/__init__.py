@@ -1,0 +1,1 @@
+"""General AI-generated image detector (UniversalFakeDetect)."""

@@ -1,0 +1,23 @@
+{
+  "name": "secure-digital-wallet-ui",
+  "private": true,
+  "scripts": {
+    "build": "tsc --noEmit && node scripts/build-ui-assets.mjs && npm run build:css && npm run build:js",
+    "build:css": "tailwindcss -i ./background.css -o ./static/background.css --minify",
+    "build:js": "esbuild background.tsx --bundle --format=esm --target=es2020 --minify --outfile=static/background.js"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "lucide-react": "^1.95.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "esbuild": "^0.27.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "~5.9.3"
+  }
+}

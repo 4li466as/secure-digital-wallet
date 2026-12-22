@@ -1,0 +1,50 @@
+<div id="public-search">
+  {% with usage_cards=url_panel.usage %}
+    {% include '_reverse_search_usage.html' %}
+  {% endwith %}
+  <h3>Search a public image URL with SearchApi</h3>
+  <p class="hint">Paste a direct link to an image that is already public.
+    SearchApi receives the URL. Your vault file stays on this device.</p>
+  <form class="stack public-search-form" method="post" autocomplete="off"
+        action="{{ url_for('url_search.submit', image_id=image.id) }}">
+    <input type="hidden" name="url_search_token" value="{{ url_panel.token }}">
+    <label class="field">Public image URL
+      <input type="url" name="public_image_url" placeholder="https://example.org/photo.jpg"
+             maxlength="2048" inputmode="url" required>
+    </label>
+    {% if url_panel.key_configured %}
+      <p class="hint">SearchApi key configured on the server.</p>
+    {% else %}
+      <label class="field">SearchApi API key
+        <input name="provider_key" type="password" maxlength="512" autocomplete="off" required>
+      </label>
+      <p class="hint">This key is used for one request.</p>
+    {% endif %}
+    <label class="checkline">
+      <input type="checkbox" name="url_consent" required>
+      I agree to share this public URL with SearchApi and use one search request.
+    </label>
+    <div class="btn-row"><button class="btn" type="submit" {% if url_panel.blocked %}disabled{% endif %}>Search public URL</button></div>
+  </form>
+  {% for record in url_panel.history %}
+    <h3>{{ record.provider }} · {{ record.host }}</h3>
+    <p class="hint">{{ record.requested_at }} · Public URL supplied by the user
+      {% if record.http_status %} · HTTP {{ record.http_status }}{% endif %}
+      {% if record.elapsed_ms is defined %} · {{ record.elapsed_ms }} ms{% endif %}</p>
+    {% if record.state == "ok" %}
+      {% if record.results %}
+        <p class="hint">Possible matches for the supplied URL. The wallet has not verified that it matches the vault image or identifies the original source.</p>
+        <ul class="url-matches">
+          {% for item in record.results %}
+            <li><a href="{{ item.source_url }}" target="_blank" rel="noopener noreferrer">{{ item.title }}</a>
+              <span class="tiny muted">{{ item.match_type }}</span></li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="empty">The provider returned no matches for this URL.</p>
+      {% endif %}
+    {% else %}
+      <p class="empty"><span class="pill warn">{{ record.state }}</span> {{ record.reason }}</p>
+    {% endif %}
+  {% endfor %}
+</div>

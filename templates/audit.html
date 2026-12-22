@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Audit trail · SecureDigitalWallet{% endblock %}
+{% block content %}
+<div class="page-intro">
+  <h1>Hash-linked audit trail</h1>
+  <p class="lede">
+    Each record stores the hash of the previous record. Changing any stored payload breaks every
+    later hash, so tampering is detectable without a full blockchain.
+  </p>
+</div>
+
+<section class="card {{ 'okborder' if verification.ok else 'badborder' }}">
+  <div class="row-between">
+    <div>
+      <h2>{{ 'Chain verified' if verification.ok else 'Chain broken' }}</h2>
+      <p class="hint">
+        {{ verification.records }} records · verified {{ verification.verified_at }} ·
+        head <code>{{ verification.head[:24] }}…</code>
+      </p>
+    </div>
+    <div class="btn-row">
+      <form action="{{ url_for('audit_verify') }}" method="post">
+        <button class="btn primary" type="submit">Verify integrity</button>
+      </form>
+      <form action="{{ url_for('audit_tamper') }}" method="post">
+        <button class="btn ghost" type="submit">Simulate tampering</button>
+      </form>
+      <form action="{{ url_for('audit_undo') }}" method="post">
+        <button class="btn ghost" type="submit">Restore chain</button>
+      </form>
+    </div>
+  </div>
+  {% if not verification.ok %}
+    <ul class="flags danger">
+      {% for issue in verification.issues %}
+        <li>Record {{ issue.id }}: {{ issue.problem }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Records (newest first)</h2>
+  <table class="table audit">
+    <thead>
+      <tr><th>#</th><th>Timestamp (UTC)</th><th>Actor</th><th>Action</th>
+          <th>Payload</th><th>prev_hash</th><th>record_hash</th></tr>
+    </thead>
+    <tbody>
+      {% for r in records %}
+        <tr>
+          <td>{{ r.id }}</td>
+          <td class="tiny">{{ r.ts }}</td>
+          <td>{{ r.actor }}</td>
+          <td><code>{{ r.action }}</code></td>
+          <td><pre class="payload">{{ r.payload }}</pre></td>
+          <td class="tiny"><code>{{ r.prev_hash[:20] }}…</code></td>
+          <td class="tiny"><code>{{ r.record_hash[:20] }}…</code></td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

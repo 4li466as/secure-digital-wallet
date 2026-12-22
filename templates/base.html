@@ -1,0 +1,63 @@
+{% macro icon(name) -%}
+<svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#{{ name }}"></use></svg>
+{%- endmacro %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}SecureDigitalWallet · CS426{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ url_for('static', filename='manrope.woff2') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='background.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script type="module" src="{{ url_for('static', filename='background.js') }}"></script>
+</head>
+<body{% if request.endpoint in ('setup', 'login') %} class="auth-page"{% endif %}>
+<div id="agent-background" aria-hidden="true"></div>
+<header class="topbar">
+  <a class="brand" href="{{ url_for('index') }}">
+    <span class="mark">{{ icon('ShieldCheck') }}</span>
+    <span>SecureDigital<span class="brand-accent">Wallet</span></span>
+  </a>
+  <button class="nav-toggle" type="button" aria-controls="primary-nav" aria-expanded="false" aria-label="Open navigation menu">
+    <span class="nav-toggle-bar"></span>
+    <span class="nav-toggle-bar"></span>
+    <span class="nav-toggle-bar"></span>
+  </button>
+  <nav id="primary-nav">
+    {% for endpoint, label, glyph in [
+      ('index', 'Vault', 'Vault'),
+      ('scan_form', 'New scan', 'ScanLine'),
+      ('analysis_index', 'Image analysis', 'ScanFace'),
+      ('audit', 'Audit trail', 'History'),
+      ('benchmarks', 'Benchmarks', 'ChartNoAxesColumn')
+    ] %}
+      {% set active = request.endpoint == endpoint or (endpoint == 'analysis_index' and request.endpoint == 'image_analysis') %}
+      <a href="{{ url_for(endpoint) }}"{% if active %} aria-current="page"{% endif %}>{{ icon(glyph) }}{{ label }}</a>
+    {% endfor %}
+    {% if session.get('authenticated') %}
+      <form action="{{ url_for('logout') }}" method="post">
+        <button class="btn ghost" type="submit">{{ icon('LogOut') }}Sign out</button>
+      </form>
+    {% endif %}
+  </nav>
+</header>
+<main>
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% if msgs %}
+      <div class="flashes">
+        {% for cat, msg in msgs %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<footer>
+  CS426 · Authorised and simulated sources only · similarity and deepfake scores are model
+  output, not proof · individual theory assignment
+</footer>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

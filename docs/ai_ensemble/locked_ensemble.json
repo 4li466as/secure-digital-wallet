@@ -1,0 +1,229 @@
+{
+  "fit": 60,
+  "validation": 58,
+  "order": [
+    "ufd",
+    "community",
+    "detectra"
+  ],
+  "rules": [
+    {
+      "method": "majority",
+      "weights": [
+        0.0,
+        0.4857142857142857,
+        0.5142857142857143
+      ],
+      "intercept": 0.0,
+      "vote_thresholds": [
+        0.5,
+        0.5,
+        0.90030204195222
+      ],
+      "threshold": 2.0,
+      "validation": {
+        "tp": 15,
+        "tn": 29,
+        "fp": 0,
+        "fn": 14,
+        "accuracy": 0.7586206896551724,
+        "precision": 1.0,
+        "recall": 0.5172413793103449,
+        "f1": 0.6818181818181818,
+        "fpr": 0.0,
+        "fnr": 0.4827586206896552
+      }
+    },
+    {
+      "method": "weighted_vote",
+      "weights": [
+        0.0,
+        0.4857142857142857,
+        0.5142857142857143
+      ],
+      "intercept": 0.0,
+      "vote_thresholds": [
+        0.5,
+        0.5,
+        0.90030204195222
+      ],
+      "threshold": 0.4857142857142857,
+      "validation": {
+        "tp": 20,
+        "tn": 29,
+        "fp": 0,
+        "fn": 9,
+        "accuracy": 0.8448275862068966,
+        "precision": 1.0,
+        "recall": 0.6896551724137931,
+        "f1": 0.8163265306122449,
+        "fpr": 0.0,
+        "fnr": 0.3103448275862069
+      }
+    },
+    {
+      "method": "weighted_score",
+      "weights": [
+        0.0,
+        0.4857142857142857,
+        0.5142857142857143
+      ],
+      "intercept": 0.0,
+      "vote_thresholds": [
+        0.5,
+        0.5,
+        0.90030204195222
+      ],
+      "threshold": 0.47756057830648824,
+      "validation": {
+        "tp": 19,
+        "tn": 28,
+        "fp": 1,
+        "fn": 10,
+        "accuracy": 0.8103448275862069,
+        "precision": 0.95,
+        "recall": 0.6551724137931034,
+        "f1": 0.7755102040816326,
+        "fpr": 0.034482758620689655,
+        "fnr": 0.3448275862068966
+      }
+    },
+    {
+      "method": "high_confidence",
+      "weights": [
+        0.0,
+        0.4857142857142857,
+        0.5142857142857143
+      ],
+      "intercept": 0.0,
+      "vote_thresholds": [
+        0.5,
+        0.5,
+        0.90030204195222
+      ],
+      "threshold": 0.5888843883640191,
+      "validation": {
+        "tp": 15,
+        "tn": 29,
+        "fp": 0,
+        "fn": 14,
+        "accuracy": 0.7586206896551724,
+        "precision": 1.0,
+        "recall": 0.5172413793103449,
+        "f1": 0.6818181818181818,
+        "fpr": 0.0,
+        "fnr": 0.4827586206896552
+      }
+    },
+    {
+      "method": "disagreement",
+      "weights": [
+        0.0,
+        0.4857142857142857,
+        0.5142857142857143
+      ],
+      "intercept": 0.0,
+      "vote_thresholds": [
+        0.5,
+        0.5,
+        0.90030204195222
+      ],
+      "threshold": 0.0,
+      "validation": {
+        "tp": 0,
+        "tn": 29,
+        "fp": 0,
+        "fn": 29,
+        "accuracy": 0.5,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0,
+        "fpr": 0.0,
+        "fnr": 1.0
+      }
+    },
+    {
+      "method": "calibrated",
+      "weights": [
+        0.0,
+        0.12909733921611558,
+        0.15683513709340877
+      ],
+      "intercept": 0.980528367055412,
+      "vote_thresholds": [
+        0.5,
+        0.5,
+        0.90030204195222
+      ],
+      "threshold": 0.6260004435121502,
+      "validation": {
+        "tp": 24,
+        "tn": 28,
+        "fp": 1,
+        "fn": 5,
+        "accuracy": 0.896551724137931,
+        "precision": 0.96,
+        "recall": 0.8275862068965517,
+        "f1": 0.8888888888888888,
+        "fpr": 0.034482758620689655,
+        "fnr": 0.1724137931034483
+      }
+    }
+  ],
+  "singles": [
+    {
+      "model": "ufd",
+      "threshold": 1.3442,
+      "validation": {
+        "tp": 0,
+        "tn": 29,
+        "fp": 0,
+        "fn": 29,
+        "accuracy": 0.5,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0,
+        "fpr": 0.0,
+        "fnr": 1.0
+      }
+    },
+    {
+      "model": "community",
+      "threshold": 0.08087638102064941,
+      "validation": {
+        "tp": 24,
+        "tn": 28,
+        "fp": 1,
+        "fn": 5,
+        "accuracy": 0.896551724137931,
+        "precision": 0.96,
+        "recall": 0.8275862068965517,
+        "f1": 0.8888888888888888,
+        "fpr": 0.034482758620689655,
+        "fnr": 0.1724137931034483
+      }
+    },
+    {
+      "model": "detectra",
+      "threshold": 0.9078580436480145,
+      "validation": {
+        "tp": 18,
+        "tn": 29,
+        "fp": 0,
+        "fn": 11,
+        "accuracy": 0.8103448275862069,
+        "precision": 1.0,
+        "recall": 0.6206896551724138,
+        "f1": 0.7659574468085106,
+        "fpr": 0.0,
+        "fnr": 0.3793103448275862
+      }
+    }
+  ],
+  "selected": "calibrated",
+  "comparator": "community",
+  "criterion": "Highest validation recall under 5% FPR; lower FPR breaks ties.",
+  "promotion": "Selected rule must strictly beat the validation-selected single in test recall and accuracy, with observed FPR under 5%; the published exploratory best is reported separately.",
+  "final_manifest_sha256": "3db62cad38b4ba787908015e2c84bfb9cdd6ab705aa683c6d11ffc45cb97b742",
+  "validation_manifest_sha256": "18759feec9f16e69ddb33a592208ced78190716ebd1296641fc1d830dbfabadc"
+}

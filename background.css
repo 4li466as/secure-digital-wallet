@@ -1,0 +1,5 @@
+/* Only scan the React sources. Flask templates keep their own base styles. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "./components";
+@source "./background.tsx";

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}NCCIA handoff · SecureDigitalWallet{% endblock %}
+{% block content %}
+<div class="page-intro">
+  <h1>Simulated NCCIA handoff recorded</h1>
+  <p class="lede">
+    Reference <strong>{{ outcome.complaint_ref }}</strong> · {{ outcome.submitted_at }}.
+    This is a demonstration record written to the audit trail. No complaint was transmitted and no
+    personal data left this machine.
+  </p>
+</div>
+
+<div class="grid two">
+  <section class="card">
+    <h2>What you reviewed</h2>
+    <dl class="kv">
+      <dt>Evidence package</dt><dd><code>{{ report.id }}</code></dd>
+      <dt>Package SHA-256</dt><dd><code class="tiny">{{ outcome.package_sha256 }}</code></dd>
+      <dt>Consent</dt><dd><span class="pill ok">recorded</span></dd>
+      <dt>Submission mode</dt><dd>simulated</dd>
+    </dl>
+    <a class="btn ghost" href="{{ url_for('report_view', report_id=report.id) }}">Back to package</a>
+  </section>
+
+  <section class="card">
+    <h2>Official channel for a real complaint</h2>
+    <p class="hint">
+      Submit your own complaint through the National Cyber Crime Investigation Agency. Attach the
+      downloaded evidence ZIP; keep <code>SHA256SUMS.txt</code> so the package can be verified.
+    </p>
+    <dl class="kv">
+      <dt>Portal</dt>
+      <dd><a href="{{ outcome.channel.portal }}" target="_blank" rel="noopener noreferrer">{{ outcome.channel.portal }}</a></dd>
+      <dt>Helpline</dt><dd>{{ outcome.channel.helpline }}</dd>
+      <dt>Email</dt><dd>{{ outcome.channel.email }}</dd>
+    </dl>
+    <p class="hint">
+      NCCIA records what this tool cannot: the image scores are model output, not proof of
+      manipulation, and metadata cannot identify an uploader.
+    </p>
+  </section>
+</div>
+{% endblock %}

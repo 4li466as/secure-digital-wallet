@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Sign in · SecureDigitalWallet{% endblock %}
+{% block content %}
+<section class="card auth-card">
+  <h1>Sign in</h1>
+  <p class="lede">This private vault is protected by a single-user password.</p>
+  <form action="{{ url_for('login') }}" method="post" class="stack">
+    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+    <label class="field">
+      Password
+      <input type="password" name="password" autocomplete="current-password" required autofocus>
+    </label>
+    <button class="btn primary" type="submit">{{ icon('LockKeyhole') }}Unlock vault</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Evidence package · SecureDigitalWallet{% endblock %}
+{% block content %}
+<div class="page-intro">
+  <h1>Evidence package <code>{{ report.id }}</code></h1>
+  <p class="lede">
+    Package for scan <code>{{ report.scan_id[:8] }}</code>, built {{ report.created_at }}.
+    Review it before any reporting decision — nothing is sent automatically.
+  </p>
+</div>
+
+<div class="grid two">
+  <section class="card">
+    <h2>Integrity</h2>
+    <dl class="kv">
+      <dt>Package SHA-256</dt><dd><code class="tiny">{{ report.package_sha256 }}</code></dd>
+      <dt>Items</dt><dd>{{ manifest.results | length if manifest.results else '—' }}</dd>
+      <dt>Audit chain</dt>
+      <dd>
+        {% if manifest.audit_verification and manifest.audit_verification.ok %}
+          <span class="pill ok">verified ({{ manifest.audit_verification.records }} records)</span>
+        {% else %}<span class="pill warn">see package audit_chain.json</span>{% endif %}
+      </dd>
+      <dt>Model used</dt>
+      <dd>{{ manifest.results[0].deepfake_model if manifest.results else '—' }}</dd>
+    </dl>
+    <a class="btn primary" href="{{ url_for('report_download', report_id=report.id) }}">
+      Download evidence ZIP
+    </a>
+    <p class="hint">
+      The ZIP contains matched images, per-image metadata, saved analyses and their visual evidence,
+      <code>manifest.json</code>, <code>audit_chain.json</code>, <code>LIMITATIONS.txt</code>
+      and <code>SHA256SUMS.txt</code>.
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>Report to NCCIA</h2>
+    {% if report.complaint_ref %}
+      <p class="flash success">
+        Simulated handoff recorded: <strong>{{ report.complaint_ref }}</strong>
+        at {{ report.submitted_at }}.
+      </p>
+      <p class="hint">
+        No complaint was transmitted. Submit the package yourself through the official channel:
+      </p>
+    {% else %}
+      <p class="hint">
+        The final action requires your review and explicit consent. With consent ticked, this
+        records a <em>simulated</em> submission in the audit trail and shows you the official
+        channel for a real complaint.
+      </p>
+      <form action="{{ url_for('report_handoff', report_id=report.id) }}" method="post" class="stack">
+        <label class="field">
+          <span>Complainant name (optional, stored locally)</span>
+          <input type="text" name="complainant" placeholder="Full name">
+        </label>
+        <label class="checkline">
+          <input type="checkbox" name="consent" required>
+          <span>I have reviewed the evidence and I consent to prepare a complaint to NCCIA.</span>
+        </label>
+        <button class="btn primary" type="submit">Record consent &amp; handoff</button>
+      </form>
+    {% endif %}
+    {% if report.submitted_at %}
+    <dl class="kv spaced">
+      <dt>Official portal</dt>
+      <dd><a href="{{ channel.portal }}" target="_blank" rel="noopener noreferrer">{{ channel.portal }}</a></dd>
+      <dt>Helpline</dt><dd>{{ channel.helpline }}</dd>
+      <dt>Email</dt><dd>{{ channel.email }}</dd>
+    </dl>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <h2>Package contents</h2>
+  <p class="hint">Original evidence files can contain embedded GPS. Keep the ZIP private and review it before sharing.</p>
+  {% if manifest.results %}
+    <table class="table">
+      <thead>
+        <tr><th>#</th><th>Source</th><th>Status</th><th>Similarity</th><th>Deepfake</th>
+            <th>Evidence file</th></tr>
+      </thead>
+      <tbody>
+        {% for item in manifest.results %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td class="tiny">{{ item.source_category }}<br><code>{{ item.source_ref }}</code></td>
+            <td>{{ item.status }}</td>
+            <td>{{ item.similarity_percent }}%</td>
+            <td>
+              {% if item.deepfake_score is not none %}
+                {{ item.deepfake_score }}% <span class="tiny muted">(thr {{ item.deepfake_threshold }}%)</span>
+              {% else %}—{% endif %}
+            </td>
+            <td class="tiny"><code>{{ item.evidence_file or '—' }}</code></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty">No evidence items in this package.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Limitations included in the package</h2>
+  <pre class="payload">{{ limitations }}</pre>
+</section>
+{% endblock %}
