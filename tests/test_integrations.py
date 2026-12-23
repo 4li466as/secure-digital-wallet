@@ -287,7 +287,7 @@ class PipelineTests(unittest.TestCase):
         self.assertIn(comps["detectra_ai_detection"]["state"], ("ok", "unavailable"))
         self.assertIn(comps["openfake_ai_detection"]["state"], ("ok", "unavailable"))
         # Google Cloud Vision credentials are not configured in the test env.
-        self.assertEqual(comps["reverse_image_search"]["state"], "unavailable")
+        self.assertNotIn("reverse_image_search", comps)
 
         # image info: hashes recomputed from the decrypted bytes match the vault
         self.assertTrue(result["image"]["hashes_match"])

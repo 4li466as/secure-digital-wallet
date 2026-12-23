@@ -185,11 +185,6 @@ def _localization_component(raw_bytes: bytes, image: Image.Image,
                               threshold=LOCALIZATION_THRESHOLD)
 
 
-def _reverse_image_search_component(raw_bytes: bytes, image: Image.Image,
-                                   consent: bool = False) -> dict[str, Any]:
-    from integrations.reverse_image_search import client as reverse_image_search
-    return reverse_image_search.component(raw_bytes, image=image, consent=consent)
-
 def _provenance_component(raw_bytes: bytes, image: Image.Image,
                           workdir: Path) -> dict[str, Any]:
     from integrations.provenance import analyzer as provenance
@@ -214,15 +209,10 @@ def tool_status() -> dict[str, Any]:
     from integrations.ai_image_detector import detector as ai_detector
     from integrations.ocr import engine as ocr_engine
     from integrations.provenance import analyzer as provenance
-    from integrations.reverse_image_search import client as reverse_image_search
     from integrations.self_blended import detector as sbi
     from integrations.sherloq_forensics import techniques
-    reverse_status = reverse_image_search.status()
     return {
-        "reverse_image_search": reverse_status,
         "provenance": provenance.status(),
-        "google_web_detection": reverse_status,
-        "web_detection": reverse_status,
         "sherloq": techniques.status(),
         "faiss": {"available": bool(embedder.status()["available"]
                                     and faiss_index.faiss_available()[0]),
@@ -250,11 +240,9 @@ def analyze_image(
     enable_localization: bool = True,
     enable_forensics: bool = True,
     enable_faiss: bool = True,
-    enable_reverse_image_search: bool = True,
     enable_provenance: bool = True,
     enable_ai_detection: bool = True,
     enable_ocr: bool = True,
-    reverse_search_consent: bool = False,
 ) -> dict[str, Any]:
     """Run the integrated pipeline for one registered image and persist the result."""
     conn = connect()
@@ -373,15 +361,6 @@ def analyze_image(
                 lambda: _localization_component(raw_bytes, image, workdir)))
         else:
             components.append(make("manipulation_localization", SKIPPED,
-                                   reason="disabled for this run"))
-
-        if enable_reverse_image_search:
-            components.append(_safe(
-                "reverse_image_search",
-                lambda: _reverse_image_search_component(raw_bytes, image,
-                                                       consent=reverse_search_consent)))
-        else:
-            components.append(make("reverse_image_search", SKIPPED,
                                    reason="disabled for this run"))
 
         if enable_provenance:

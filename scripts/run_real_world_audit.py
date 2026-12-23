@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "real_world_audit"
 MANIFEST = ROOT / "data" / "eval_dataset" / "manifest.json"
 FLAGS = ("face", "deepfake", "localization", "forensics", "faiss",
-         "reverse_image_search", "provenance", "ai_detection", "ocr")
+         "provenance", "ai_detection", "ocr")
 
 
 def generator(item):

@@ -302,14 +302,9 @@ img.mini { width: 84px; height: 64px; object-fit: cover; border-radius: 6px; bor
 .field :is(input, select):focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px #72bcff26; }
 input:is([type=radio], [type=checkbox]) { flex-shrink: 0; width: 17px; height: 17px; margin: 3px 0; cursor: pointer; }
 .checkline { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; color: var(--muted); }
-#public-search { scroll-margin-top: 90px; overflow-wrap: anywhere; }
-.public-search-form { margin: 14px 0 20px; }
-.public-search-form .field, .public-search-form input { min-width: 0; }
-.public-search-form .checkline input { flex: 0 0 18px; height: 18px; margin: 1px 0; }
-.quota-card progress { display: block; width: 100%; height: 12px; accent-color: var(--ok); }
-.quota-card .pill { white-space: normal; }
-.url-matches { padding-left: 20px; }
-.url-matches li { margin: 8px 0; }
+#reverse-image-search { scroll-margin-top: 90px; }
+#google-lens-search { scroll-margin-top: 90px; }
+.lens-manual { margin-top: 12px; align-items: center; }
 
 .progress { height: 10px; border-radius: 999px; background: rgba(255, 255, 255, .07); overflow: hidden; margin-bottom: 12px; }
 .progress-fill { height: 100%; background: linear-gradient(90deg, #3d82e6, var(--ok)); transition: width .4s ease; }

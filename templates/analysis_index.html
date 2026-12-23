@@ -15,11 +15,6 @@
   </form>
 </div>
 
-<section aria-label="Reverse image search usage">
-  <h2>{{ icon('Search') }}Reverse image search usage</h2>
-  {% include '_reverse_search_usage.html' %}
-</section>
-
 <section class="card">
   <h2>{{ icon('Cpu') }}Tool status</h2>
   <table class="table">
@@ -65,25 +60,11 @@
         <td class="tiny muted">{{ tools.provenance.reason or 'C2PA manifest, metadata, AI indicators; SynthID unavailable' }}</td>
       </tr>
       <tr>
-        <td>Google reverse image search (Web Detection)</td>
-        <td><span class="pill {{ 'ok' if tools.reverse_image_search.available else 'warn' }}">{{ 'available' if tools.reverse_image_search.available else 'unavailable' }}</span></td>
-        <td class="tiny">{{ tools.reverse_image_search.model }}</td>
-        <td class="tiny">{{ tools.reverse_image_search.device }}</td>
-        <td class="tiny muted">{{ tools.reverse_image_search.reason or 'full, partial, similar matches and pages with matching images' }}</td>
-      </tr>
-      <tr>
-        <td>SearchApi</td>
-        <td><span class="pill muted">on demand</span></td>
-        <td class="tiny">Public image URL</td>
-        <td class="tiny">cloud</td>
-        <td class="tiny muted">Open an image, enter a public image URL and confirm sharing with SearchApi.</td>
-      </tr>
-      <tr>
         <td>Google Lens</td>
-        <td><span class="pill muted">manual</span></td>
-        <td class="tiny">External link</td>
-        <td class="tiny">browser</td>
-        <td class="tiny muted">Select the file yourself in the new tab. No API key needed.</td>
+        <td><span class="pill muted">on demand</span></td>
+        <td class="tiny">Manual image upload</td>
+        <td class="tiny">cloud</td>
+        <td class="tiny muted">Open a vault image and use Search with Google Lens.</td>
       </tr>
       {% for detector in (tools.ai_generated_detection, tools.community_ai_detection, tools.detectra_ai_detection, tools.openfake_ai_detection) %}
       <tr>

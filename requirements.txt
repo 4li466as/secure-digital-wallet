@@ -21,7 +21,6 @@ faiss-cpu>=1.8
 onnxruntime>=1.17
 opencv-python-headless>=4.9
 insightface>=0.7
-google-cloud-vision>=3.0
 c2pa-python>=0.39
 defusedxml>=0.7
 torch>=2.2
@@ -31,7 +30,6 @@ transformers>=4.40
 easyocr>=1.7
 openai-clip>=1.0
 requests>=2.31
-beautifulsoup4>=4.12
 
 # Screenshot capture script only (scripts/capture_screenshots.py)
 # websocket-client

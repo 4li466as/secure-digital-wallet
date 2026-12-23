@@ -15,8 +15,7 @@ from flask import (Flask, Response, abort, flash, jsonify, redirect,
                    render_template, request, send_file, send_from_directory, url_for)
 from PIL import Image
 
-from analysis import analysis_orchestrator, analysis_results, url_search
-from integrations.reverse_image_search import monthly_usage
+from analysis import analysis_orchestrator, analysis_results
 from integrations.common import ANALYSIS_DIR
 from wallet import auth, crypt, forensics, jobs, pipeline, sources
 from wallet import report as report_mod
@@ -32,7 +31,6 @@ from wallet.runtime import cuda_status
 from wallet.search import mpi_runtime
 
 app = Flask(__name__)
-app.register_blueprint(url_search.routes)
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES
 app.secret_key = auth.session_secret()
 app.config.update(
@@ -662,11 +660,10 @@ def analysis_index():
     try:
         images = _images(conn)
         results = analysis_results.list_results(conn)
-        usage_cards = monthly_usage.dashboard(conn)
     finally:
         conn.close()
     return render_template("analysis_index.html", images=images, results=results,
-                           tools=analysis_orchestrator.tool_status(), usage_cards=usage_cards)
+                           tools=analysis_orchestrator.tool_status())
 
 
 @app.post("/analysis/<image_id>/run")
@@ -681,12 +678,10 @@ def analysis_run(image_id):
     flags = {name: request.form.get(name) == "on" for name in
              ("enable_face", "enable_deepfake", "enable_localization",
               "enable_forensics", "enable_faiss",
-              "enable_reverse_image_search", "enable_provenance",
+              "enable_provenance",
               "enable_ai_detection", "enable_ocr")}
-    consent = request.form.get("reverse_search_consent") == "on"
     try:
-        analysis_orchestrator.analyze_image(image_id, reverse_search_consent=consent,
-                                           **flags)
+        analysis_orchestrator.analyze_image(image_id, **flags)
         flash("Integrated analysis finished. Results are shown below.", "success")
     except Exception as exc:
         flash(f"Integrated analysis failed: {type(exc).__name__}: {exc}", "error")
@@ -701,11 +696,29 @@ def image_analysis(image_id):
         if row is None:
             abort(404)
         result = analysis_results.load_result(conn, image_id)
-        url_panel = url_search.panel(conn, image_id)
     finally:
         conn.close()
-    return render_template("analysis.html", image=dict(row), result=result, url_panel=url_panel,
+    return render_template("analysis.html", image=dict(row), result=result,
                            components=analysis_orchestrator.component_map(result) if result else {})
+
+
+@app.get("/analysis/<image_id>/google-lens/image")
+def download_lens_image(image_id):
+    conn = connect()
+    try:
+        image = conn.execute("SELECT mime, vault_path FROM images WHERE id = ?", (image_id,)).fetchone()
+    finally:
+        conn.close()
+    if image is None or image["mime"] not in ALLOWED_MIME:
+        abort(404)
+    try:
+        content = crypt.read_encrypted(Path(image["vault_path"]))
+    except (OSError, ValueError):
+        abort(404, "The vault image could not be opened.")
+    response = send_file(io.BytesIO(content), mimetype=image["mime"], as_attachment=True,
+                         download_name=f"vault-image-{image_id}{ALLOWED_MIME[image['mime']]}")
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 
 @app.get("/analysis/<image_id>/artifact/<name>")

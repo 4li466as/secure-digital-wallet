@@ -28,25 +28,6 @@ CREATE TABLE IF NOT EXISTS images (
     notes         TEXT DEFAULT ''
 );
 
-CREATE TABLE IF NOT EXISTS public_url_search (
-    image_id      TEXT NOT NULL REFERENCES images(id) ON DELETE CASCADE,
-    provider      TEXT NOT NULL,
-    request_id    TEXT UNIQUE NOT NULL,
-    started       REAL NOT NULL,
-    requested_at  TEXT NOT NULL,
-    host          TEXT NOT NULL,
-    url_sha256    TEXT NOT NULL,
-    result_json   TEXT NOT NULL,
-    PRIMARY KEY (image_id, provider)
-);
-
-CREATE TABLE IF NOT EXISTS reverse_search_monthly_usage (
-    provider TEXT NOT NULL,
-    month    TEXT NOT NULL,
-    used     INTEGER NOT NULL CHECK (used >= 0),
-    PRIMARY KEY (provider, month)
-);
-
 CREATE TABLE IF NOT EXISTS scans (
     id              TEXT PRIMARY KEY,
     mode            TEXT NOT NULL,        -- general | custom

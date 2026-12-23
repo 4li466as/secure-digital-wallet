@@ -17,7 +17,7 @@ from integrations import detectra,detectra_openfake
 OUT=ROOT/"docs/final_audit"
 def main():
     versions={"Python":platform.python_version(),"OS":platform.platform()}
-    for package in ("flask numpy pillow cryptography mpi4py faiss-cpu onnxruntime opencv-python-headless insightface google-cloud-vision c2pa-python defusedxml torch torchvision efficientnet_pytorch transformers easyocr openai-clip requests beautifulsoup4 playwright numba waitress").split():
+    for package in ("flask numpy pillow cryptography mpi4py faiss-cpu onnxruntime opencv-python-headless insightface c2pa-python defusedxml torch torchvision efficientnet_pytorch transformers easyocr openai-clip requests playwright numba waitress").split():
         try:
             versions[package]=version(package)
         except PackageNotFoundError:

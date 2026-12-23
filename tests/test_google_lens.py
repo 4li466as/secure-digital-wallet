@@ -1,9 +1,12 @@
 """Exercise the real analysis page in Chrome, without contacting a search provider."""
 import hashlib
+import json
 import secrets
 import socket
+import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 try:
@@ -14,8 +17,8 @@ except ImportError:
 
 
 ROOT = Path(__file__).resolve().parents[1]
-LENS = "https://lens.google.com/"
-HELP = "Opens Google Lens. Select your image there to search for visually similar images online."
+LENS = "https://www.google.com/"
+HELP = "On Google, select Search by image and upload your file."
 
 
 @unittest.skipUnless(sync_playwright, "Install requirements-demo.txt for Chrome tests")
@@ -44,8 +47,9 @@ class ManualLensTests(unittest.TestCase):
         if setup.status != 302:
             raise RuntimeError(f"Test vault setup returned HTTP {setup.status}")
         fixture = ROOT / "tests/fixtures/c2pa/valid_signed.jpg"
+        cls.image_bytes = fixture.read_bytes()
         upload = api.post("/upload", multipart={"image": {"name": fixture.name, "mimeType": "image/jpeg",
-                                                          "buffer": fixture.read_bytes()}},
+                                                          "buffer": cls.image_bytes}},
                           max_redirects=0, fail_on_status_code=True)
         if upload.status != 302:
             raise RuntimeError(f"Test vault upload returned HTTP {upload.status}")
@@ -63,11 +67,20 @@ class ManualLensTests(unittest.TestCase):
         page = context.new_page()
         page.goto("/")
         detail = page.get_by_role("link", name="Analyze").get_attribute("href")
+        image_id = detail.split("/")[2]
         if saved:
-            image_id = detail.split("/")[2]
-            analysis = context.request.post(f"/analysis/{image_id}/run", form={"enable_reverse_image_search": "on"},
+            analysis = context.request.post(f"/analysis/{image_id}/run", form={"enable_provenance": "on"},
                                             max_redirects=0, fail_on_status_code=True)
             self.assertEqual(analysis.status, 302)
+            with closing(sqlite3.connect(self.data / "app.db")) as db, db:
+                (raw,) = db.execute("SELECT result_json FROM image_analysis WHERE image_id = ?", (image_id,)).fetchone()
+                stored = json.loads(raw)
+                self.assertNotIn("reverse_image_search", {item["name"] for item in stored["components"]})
+                stored["components"].append({"name": "reverse_image_search", "state": "error",
+                                             "reason": "Archived provider result"})
+                stored["overall"] = "partial"
+                db.execute("UPDATE image_analysis SET result_json = ?, status = ? WHERE image_id = ?",
+                           (json.dumps(stored), stored["overall"], image_id))
         external = []
 
         def guard(route):
@@ -80,15 +93,21 @@ class ManualLensTests(unittest.TestCase):
 
         context.route("**/*", guard)
         page.goto(detail, wait_until="networkidle")
-        self.assertTrue(page.get_by_role("button", name="Search public URL").is_visible())
-        self.assertEqual(page.locator("[name=url_provider]").count(), 0)
-        self.assertNotIn("openwebninja", page.content().lower())
-        self.assertEqual(page.locator("[name=provider_key]").get_attribute("type"), "password")
-        self.assertFalse(page.locator("[name=url_consent]").is_checked())
+        self.assertEqual(page.get_by_role("button", name="Search public URL").count(), 0)
+        self.assertEqual(page.locator("[name=reverse_search_consent]").count(), 0)
+        self.assertEqual(page.get_by_text("Save Google Lens match links", exact=True).count(), 0)
+        for retired in ("serpapi", "searchapi", "saucenao", "archived provider result",
+                        "integrated search results", "provider details"):
+            self.assertNotIn(retired, page.content().lower())
+        download = page.get_by_role("link", name="Download vault image", exact=True)
+        self.assertTrue(download.is_visible())
+        original = context.request.get(download.get_attribute("href"), fail_on_status_code=True)
+        self.assertEqual(original.body(), self.image_bytes)
+        self.assertEqual(original.headers["cache-control"], "private, no-store")
         self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
-        if saved:
-            notice = page.locator("section.card p.empty").filter(has_text="User consent is required")
-            self.assertTrue(notice.is_visible())
+        if not mobile:
+            for path in ("url-search", "google-lens", "google-lens/save-links"):
+                self.assertEqual(context.request.post(f"/analysis/{image_id}/{path}").status, 404)
         button = page.get_by_role("link", name="Search with Google Lens", exact=True)
         self.assertEqual(button.count(), 1)
         self.assertTrue(button.is_visible())
@@ -109,20 +128,12 @@ class ManualLensTests(unittest.TestCase):
         self.assertTrue(tab.evaluate("window.opener === null"))
         self.assertEqual(external, [("GET", LENS, None, None)])
         self.assertEqual(page.url, self.base + detail)
-        self.assertFalse(page.locator("[name=reverse_search_consent]").is_checked())
-        self.assertFalse(page.locator("[name=url_consent]").is_checked())
         self.assertEqual(hashlib.sha256(self.original.read_bytes()).digest(), self.before)
-        page.reload()
-        for provider in ("SearchApi", "SauceNAO"):
-            card = page.get_by_role("region", name=f"{provider} monthly usage")
-            self.assertIn("0 / 100", card.inner_text())
-            self.assertEqual(card.get_by_role("progressbar").get_attribute("value"), "0")
         if not mobile:
             # The first visit loads CPU model status and can exceed Chrome's 30 s default.
             page.goto("/analysis", wait_until="domcontentloaded", timeout=120_000)
-            self.assertNotIn("openwebninja", page.content().lower())
-            for provider in ("SearchApi", "SauceNAO"):
-                self.assertTrue(page.get_by_role("region", name=f"{provider} monthly usage").is_visible())
+            self.assertTrue(page.get_by_text("Manual image upload", exact=True).is_visible())
+            self.assertEqual(page.get_by_role("region", name="Reverse image search usage").count(), 0)
 
     def test_desktop_before_analysis(self):
         self.check_lens(1400, saved=False)

@@ -9,13 +9,11 @@ from unittest.mock import patch
 
 from PIL import Image, ImageCms, PngImagePlugin
 import numpy as np
-import requests
 from analysis import ai_assessment
 
 from integrations.provenance import analyzer
 from integrations import detectra
 from integrations.community_forensics import detector as community_detector
-from integrations.reverse_image_search import client, providers
 from integrations.sherloq_forensics import techniques
 from wallet import detect, forensics, runtime
 
@@ -152,71 +150,6 @@ class ImageAssessmentTests(unittest.TestCase):
             })
             self.assertEqual(result["label"], "Inconclusive")
             self.assertIsNone(result["score"])
-
-
-class VisionTests(unittest.TestCase):
-    def test_iqdb_parses_similarity_and_excludes_service_links(self):
-        response = SimpleNamespace(raise_for_status=lambda: None, text="""
-            <table><tr><th>Possible match</th></tr>
-            <tr><td><a href="https://example.com/match"><img title="candidate"></a></td></tr>
-            <tr><td><span>320×240</span><span>71.5% similarity</span></td></tr></table>
-            <table><tr><th>Service homepage</th></tr>
-            <tr><td><a href="https://example.com/">Home</a></td></tr></table>
-        """)
-        with patch.object(providers.requests, "post", return_value=response):
-            rows = providers.iqdb_search(b"image")
-        self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["similarity_score"], 0.715)
-
-    def test_success_result_is_reused_after_one_adapter_call(self):
-        data = client._normalize(SimpleNamespace(
-            best_guess_labels=[SimpleNamespace(label="test image")],
-            full_matching_images=[SimpleNamespace(url="https://example.com/image.jpg", score=0.0)],
-        ))
-        with (patch.object(client, "status", return_value={"available": True}),
-              patch.object(client, "credentials_status", return_value=(True, "")),
-              patch.object(client, "search", return_value=data) as search,
-              patch("integrations.reverse_image_search.features.extract_features", return_value={}),
-              patch.object(providers, "iqdb_search", return_value=[]),
-              patch.object(providers, "saucenao_search", return_value=[])):
-            result = client.component(b"unused", image=Image.new("RGB", (32, 32)), consent=True)
-        search.assert_called_once_with(b"unused")
-        self.assertEqual(result["data"]["google_web_detection"]["best_guess_label"], "test image")
-        self.assertEqual(result["data"]["results"][0]["match_type"], "full")
-
-    def test_saucenao_high_similarity_remains_a_similarity_match(self):
-        response = SimpleNamespace(status_code=200, raise_for_status=lambda: None, json=lambda: {
-            "header": {"status": 0},
-            "results": [{
-                "header": {"similarity": "99.5"},
-                "data": {"ext_urls": ["https://example.com/reposted.jpg"]},
-            }],
-        })
-        with patch.object(providers.monthly_usage, "request", return_value=response):
-            rows = providers.saucenao_search(b"image", api_key="test-value")
-        self.assertEqual(rows[0]["match_type"], "similar")
-        self.assertEqual(rows[0]["similarity_score"], 0.995)
-
-    def test_saucenao_http_error_excludes_request_details(self):
-        response = requests.Response()
-        response.status_code = 403
-        response.url = "https://example.com/"
-        error = requests.HTTPError("private request details", response=response)
-        with patch.object(providers.monthly_usage, "request", side_effect=error):
-            rows = providers.saucenao_search(b"image", api_key="test-value")
-        self.assertEqual(rows[0]["metadata"]["error"], "HTTP 403")
-
-    def test_provider_failures_keep_status_and_do_not_claim_success(self):
-        with (patch.object(client, "status", return_value={"available": False}),
-              patch.object(client, "dependency_status", return_value=(True, "")),
-              patch("integrations.reverse_image_search.features.extract_features", return_value={}),
-              patch.object(providers, "run_multi_search", return_value={
-                  "providers": [{"provider": "iqdb", "state": "error", "count": 0}],
-                  "results": [], "count": 0,
-              })):
-            result = client.component(b"unused", image=Image.new("RGB", (32, 32)), consent=True)
-        self.assertEqual(result["state"], "unavailable")
-        self.assertEqual(result["data"]["providers"][0]["state"], "error")
 
 
 class OptionalCudaTests(unittest.TestCase):

@@ -25,7 +25,7 @@ jobs:
       - run: python -m pip install -r requirements-core.txt
       - run: python -m pip check
       - name: Run local regression tests
-        run: python -m unittest tests.test_ai_ensemble tests.test_flux_detection tests.test_public_url_search
+        run: python -m unittest tests.test_ai_ensemble tests.test_flux_detection
       - name: Test vault, search, export and audit
         run: python scripts/smoke_test.py
 

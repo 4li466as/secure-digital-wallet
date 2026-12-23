@@ -9,6 +9,7 @@ import json
 import sqlite3
 from typing import Any
 
+from analysis.analysis_status import summary_state
 from wallet.config import utc_now_iso
 
 TABLE_SQL = """
@@ -54,6 +55,13 @@ def load_result(conn: sqlite3.Connection, image_id: str) -> dict[str, Any] | Non
         return None
     result.setdefault("generated_at", row["created_at"])
     result.setdefault("overall", row["status"])
+    components = result.get("components", [])
+    local_components = [component for component in components
+                        if component.get("name") != "reverse_image_search"]
+    if len(local_components) != len(components):
+        result["components"] = local_components
+        if result["overall"] == "partial":
+            result["overall"] = summary_state(local_components)
     return result
 
 

@@ -64,7 +64,7 @@ With MPI, rank zero broadcasts the search job, distributes candidate indices wit
 
 - Run the server on loopback and use images you have permission to process. The default storage directory is `data/`. Set `WALLET_DATA_DIR` before first launch to choose a dedicated private directory outside the checkout.
 - The encryption key lives alongside the vault. Protect the whole directory and its backups. The database, working images and exported ZIPs can contain readable data, including original metadata. On Windows, the optional [storage permissions script](scripts/protect_wallet_storage.ps1) changes access rules for a dedicated wallet directory.
-- Leave external search unchecked for local use. Opting in can send image bytes, text or a public URL to a provider. The [provider guide](docs/REVERSE_IMAGE_SEARCH_SETUP.md) lists the settings and consent controls. Keep credentials outside the repository.
+- Image analysis runs locally. For a web image search, download the vault image and upload it yourself in the [Google Lens workflow](docs/REVERSE_IMAGE_SEARCH_SETUP.md).
 - This is an educational project for CS426 Parallel and Distributed Computing at Air University. The audit chain has no independent timestamping or external trust anchor.
 
 ## Optional capabilities
@@ -99,7 +99,7 @@ The build checks TypeScript and generates the local assets served by Flask. Edit
 | --- | --- |
 | [wallet/](wallet/) | Authentication, encrypted storage, audit records, search and report export |
 | [analysis/](analysis/) | Analysis orchestration, model scoring and result storage |
-| [integrations/](integrations/) | Optional analysis and reverse-search adapters |
+| [integrations/](integrations/) | Optional local image analysis adapters |
 | [components/](components/) | React components for the background |
 | [scripts/](scripts/) | Local server, benchmarks, evaluation tools and smoke tests |
 | [tests/](tests/) | Regression tests and synthetic fixtures |

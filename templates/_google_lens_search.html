@@ -1,0 +1,9 @@
+<section id="google-lens-search">
+  <h3>Search this image with Google Lens</h3>
+  <div class="btn-row lens-manual">
+    <a class="btn primary" href="https://www.google.com/" target="_blank"
+       rel="noopener noreferrer" aria-describedby="lens-help">Search with Google Lens</a>
+    <a class="btn ghost" href="{{ url_for('download_lens_image', image_id=image.id) }}">Download vault image</a>
+  </div>
+  <p id="lens-help" class="hint">On Google, select Search by image and upload your file.</p>
+</section>

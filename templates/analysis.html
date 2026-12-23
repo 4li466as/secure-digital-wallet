@@ -10,14 +10,6 @@
 {% set df = components.get('deepfake') %}
 {% set cat = components.get('manipulation_localization') %}
 
-{% macro manual_google_lens() %}
-  <div class="btn-row">
-    <a class="btn primary" href="https://lens.google.com/" target="_blank"
-       rel="noopener noreferrer" aria-describedby="lens-help">Search with Google Lens</a>
-    <span id="lens-help" class="hint">Opens Google Lens. Select your image there to search for visually similar images online.</span>
-  </div>
-{% endmacro %}
-
 <div class="page-intro analysis-intro">
   <a class="back-link" href="{{ url_for('analysis_index') }}">{{ icon('ArrowLeft') }}All images and tool status</a>
   <h1>Image analysis <code>{{ image.id[:8] }}</code></h1>
@@ -28,12 +20,9 @@
     <input type="hidden" name="enable_face" value="on">
     <input type="hidden" name="enable_deepfake" value="on">
     <input type="hidden" name="enable_localization" value="on">
-    <input type="hidden" name="enable_reverse_image_search" value="on">
     <input type="hidden" name="enable_provenance" value="on">
     <input type="hidden" name="enable_ai_detection" value="on">
     <input type="hidden" name="enable_ocr" value="on">
-    <label class="checkline"><input type="checkbox" name="reverse_search_consent" value="on">
-      I consent to sending this image to external reverse-image-search providers.</label>
     <button class="btn primary" type="submit">{{ icon('ScanLine') }}Run integrated analysis</button>
   </form>
 </div>
@@ -44,10 +33,9 @@
       <strong>Run integrated analysis</strong>. The image is decoded once; every optional tool
       reports its own status and the encrypted original is not changed.</p>
   </section>
-  <section class="card">
+  <section class="card" id="reverse-image-search">
     <h2>{{ icon('Search') }}Reverse image search</h2>
-    {{ manual_google_lens() }}
-    {% include '_url_search.html' %}
+    {% include '_google_lens_search.html' %}
   </section>
 {% else %}
   {% if result.overall == 'failed' %}
@@ -333,68 +321,9 @@
   </section>
 
   <!-- ================================================== Reverse image search -->
-  <section class="card">
+  <section class="card" id="reverse-image-search">
     <h2>{{ icon('Search') }}Reverse image search</h2>
-    {{ manual_google_lens() }}
-    {% include '_url_search.html' %}
-    <h3>Integrated search providers</h3>
-    {% set ris = components.get('reverse_image_search') %}
-    {% if ris and ris.data.providers %}
-      <p class="tiny muted">{{ ris.model }} · {{ ris.data.result_count }} result(s) · elapsed {{ ris.elapsed_ms }} ms</p>
-      {% if ris.reason %}<p class="hint">{{ ris.reason }}</p>{% endif %}
-      <p class="tiny muted">Image hashes: pHash {{ ris.data.hashes.phash if ris.data.hashes else '' }},
-        dHash {{ ris.data.hashes.dhash if ris.data.hashes else '' }},
-        aHash {{ ris.data.hashes.ahash if ris.data.hashes else '' }}</p>
-      <p class="tiny muted">Variants generated: {{ ris.data.image_variants | join(', ') }}</p>
-      {% if ris.data.providers %}
-        <table class="table">
-          <thead><tr><th>Provider</th><th>State</th><th>Results</th><th>Note</th></tr></thead>
-          <tbody>
-            {% for p in ris.data.providers %}
-              <tr>
-                <td><code>{{ 'Google Lens (automatic)' if p.provider == 'google_lens' else p.provider }}</code></td>
-                <td><span class="pill {{ 'ok' if p.state == 'ok' else 'warn' }}">{{ p.state }}</span></td>
-                <td>{{ p.count if p.count is defined else 0 }}</td>
-                <td class="tiny muted">{{ p.reason or '' }} {{ p.configuration or '' }}</td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      {% endif %}
-      {% if ris.data.results %}
-        <table class="table">
-          <thead><tr><th>Provider</th><th>Source URL</th><th>Title</th><th>Match</th><th>Provider score</th></tr></thead>
-          <tbody>
-            {% for r in ris.data.results %}
-              <tr>
-                <td class="tiny"><code>{{ r.provider }}</code></td>
-                <td class="tiny">
-                  {% if r.source_url.startswith(('https://', 'http://')) %}
-                    <a href="{{ r.source_url }}" target="_blank" rel="noopener">{{ r.source_url[:60] }}</a>
-                  {% else %}{{ r.source_url[:60] or '—' }}{% endif %}
-                </td>
-                <td class="tiny">{{ r.page_title }}</td>
-                <td class="tiny">{{ r.match_type }}</td>
-                <td class="tiny">
-                  {% if r.similarity_score is defined and r.similarity_score is not none %}
-                    {% if r.provider in ('iqdb', 'saucenao') %}{{ '%.2f'|format(r.similarity_score * 100) }} %
-                    {% else %}{{ r.similarity_score }}{% endif %}
-                  {% else %}—{% endif %}
-                </td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      {% elif ris.state == 'ok' %}
-        <p class="empty">No results returned by the configured providers.</p>
-      {% endif %}
-      <p class="hint">{{ ris.data.note }}</p>
-    {% else %}
-      <p class="empty">
-        <span class="pill warn">{{ ris.state if ris else 'not run' }}</span>
-        {{ ris.reason if ris else '' }}
-      </p>
-    {% endif %}
+    {% include '_google_lens_search.html' %}
   </section>
 
   <!-- ================================================== Provenance -->

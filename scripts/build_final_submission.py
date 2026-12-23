@@ -59,7 +59,7 @@ def stage():
         if p.suffix in {".jpg",".json"}:
             copy(p.relative_to(ROOT))
     for name in ("bench_cuda","bench_mpi","kernel_check","run_browser_final","smoke_test","check_ai_detection_browser",
-                 "submission_chrome","submission_measurements","submission_benchmark","submission_assets","submission_provider_check",
+                 "submission_chrome","submission_measurements","submission_benchmark","submission_assets",
                  "submission_regression","submission_controls","submission_integrity","serve_local",
                  "submission_correctness","submission_mpi_figures","make_figures","build_final_submission",
                  "verify_colab_t4_evidence"):
@@ -96,7 +96,7 @@ def stage():
     for name in ("controls.json","kernel_check_20261221T131201Z.json","assets.json","browser_model_results.json","browser_model_results.png","counts.json","evidence_check.json",
                  "integrity.json","mpi_search_final.json","page_checks.json","mpi_time_scaling.png","mpi_parallel_costs.png",
                  "protected_before.json","protected_after.json","suites.json","browser/browser_regression.json",
-                 "correctness_final.json","reverse_providers_completion.json","completion_changes.md",
+                 "correctness_final.json","completion_changes.md",
                  "colab_t4_verification.json"):
         copy("docs/final_audit/"+name)
     from verify_colab_t4_evidence import verify
@@ -139,8 +139,7 @@ def finalize():
         assert checksum == files[rel] == digest(ROOT / rel)
     for key in ("app.py","templates/analysis.html","static/app.js","data/models/CAT_full_v2.pth.tar",
                 "data/models/detectra_openfake/model.onnx","tests/test_integrations.py","docs/final_audit/screens/login.png",
-                "wallet/candidate_detection.py","integrations/reverse_image_search/monthly_usage.py",
-                "templates/_reverse_search_usage.html","docs/final_audit/correctness_final.json",
+                "wallet/candidate_detection.py","templates/_google_lens_search.html","docs/final_audit/correctness_final.json",
                 "docs/final_audit/colab_t4/COLAB_T4_CUDA_BENCHMARK_REPORT.md",
                 "colab/SecureDigitalWalletCS426_T4_Completion.ipynb"):
         assert key in files

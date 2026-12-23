@@ -55,7 +55,6 @@ def start_server():
     env["WALLET_DATA_DIR"] = str(DATA_DIR)
     env["WALLET_MODELS_DIR"] = str(ROOT / "data" / "models")
     env["WALLET_PORT"] = str(PORT)
-    env.pop("SAUCENAO_API_KEY", None)
     env.pop("GOOGLE_API_KEY", None)
     log = open(TMP / "server.log", "w", encoding="utf-8")
     proc = subprocess.Popen([str(PY), "scripts/serve_local.py"], cwd=str(ROOT), env=env,
@@ -188,15 +187,11 @@ def main() -> None:
                     check("C2PA fixture shows signature valid True", sig == "True", sig)
                     check("C2PA fixture shows content hash valid True", hashed == "True", hashed)
                     check("C2PA fixture shows credential untrusted", trusted == "False", trusted)
-                    check("reverse search without consent is gated",
-                          "User consent is required" in body)
-                    check("SearchApi and SauceNAO usage cards and manual Lens link visible",
-                          all(page.get_by_role("region", name=f"{name} monthly usage").is_visible()
-                              for name in ("SearchApi", "SauceNAO"))
-                          and page.get_by_role("link", name="Search with Google Lens").get_attribute("href")
-                          == "https://lens.google.com/"
-                          and page.locator("[name=url_provider]").count() == 0)
-                    page.screenshot(path=str(SHOTS / "reverse_search_usage.png"), full_page=True)
+                    check("manual Google Lens search and vault download visible",
+                          page.get_by_role("link", name="Search with Google Lens").get_attribute("href")
+                          == "https://www.google.com/"
+                          and page.get_by_role("link", name="Download vault image").is_visible())
+                    page.screenshot(path=str(SHOTS / "manual_google_lens.png"), full_page=True)
                     results["c2pa_section_text"] = body[body.find("Image provenance"):body.find("Face detection")][:1500]
                 if filename.startswith("face"):
                     face_rows = page.locator("section.card:has(h2:has-text('Face detection')) tbody tr").count()
